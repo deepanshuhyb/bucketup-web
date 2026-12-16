@@ -1,0 +1,131 @@
+"use client";
+
+import { get, set, del } from "idb-keyval";
+import { create } from "zustand";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import type {
+  Appliance,
+  DietType,
+  MacroGoal,
+  PlanResponse,
+} from "@/types/generated";
+
+export interface MyKitchenProfile {
+  regionId: string;
+  storeId: string;
+  dietType: DietType;
+  goal: MacroGoal;
+  allergies: string[];
+  excludedIngredientIds: string[];
+  appliances: Appliance[];
+  pantryIngredientIds: string[];
+  maxPrepTimeMins: number;
+  cookOnceEatTwice: boolean;
+}
+
+interface PlannerStoreState {
+  schemaVersion: number;
+  profile: MyKitchenProfile;
+  budgetMinorUnits: number;
+  people: number;
+  days: number;
+  mealsPerDay: number;
+  activePlan: PlanResponse | null;
+  checkedItems: Record<string, boolean>;
+  priceOverrides: Record<string, number>;
+  lockedMealKeys: string[];
+  setProfile: (partial: Partial<MyKitchenProfile>) => void;
+  setScale: (partial: {
+    budgetMinorUnits?: number;
+    people?: number;
+    days?: number;
+    mealsPerDay?: number;
+  }) => void;
+  setActivePlan: (plan: PlanResponse | null) => void;
+  toggleCheckedItem: (tripIndex: number, ingredientId: string) => void;
+  setPriceOverride: (storePackId: string, priceMinorUnits: number) => void;
+  clearPriceOverrides: () => void;
+  toggleLockedMeal: (mealKey: string) => void;
+}
+
+const idbStorage: StateStorage = {
+  getItem: async (name) => {
+    if (typeof window === "undefined") return null;
+    const val = await get<string>(name);
+    return val ?? null;
+  },
+  setItem: async (name, value) => {
+    if (typeof window === "undefined") return;
+    await set(name, value);
+  },
+  removeItem: async (name) => {
+    if (typeof window === "undefined") return;
+    await del(name);
+  },
+};
+
+export const usePlannerStore = create<PlannerStoreState>()(
+  persist(
+    (setState) => ({
+      schemaVersion: 1,
+      profile: {
+        regionId: "",
+        storeId: "",
+        dietType: "non_veg",
+        goal: "high_protein",
+        allergies: [],
+        excludedIngredientIds: [],
+        appliances: ["fridge", "freezer", "gas_stove", "pressure_cooker"],
+        pantryIngredientIds: [],
+        maxPrepTimeMins: 35,
+        cookOnceEatTwice: true,
+      },
+      budgetMinorUnits: 200_000,
+      people: 2,
+      days: 7,
+      mealsPerDay: 3,
+      activePlan: null,
+      checkedItems: {},
+      priceOverrides: {},
+      lockedMealKeys: [],
+      setProfile: (partial) =>
+        setState((s) => ({
+          profile: { ...s.profile, ...partial },
+        })),
+      setScale: (partial) => setState((s) => ({ ...s, ...partial })),
+      setActivePlan: (plan) => setState({ activePlan: plan }),
+      toggleCheckedItem: (tripIndex, ingredientId) =>
+        setState((s) => {
+          const key = `${tripIndex}:${ingredientId}`;
+          return {
+            checkedItems: {
+              ...s.checkedItems,
+              [key]: !s.checkedItems[key],
+            },
+          };
+        }),
+      setPriceOverride: (storePackId, priceMinorUnits) =>
+        setState((s) => ({
+          priceOverrides: {
+            ...s.priceOverrides,
+            [storePackId]: priceMinorUnits,
+          },
+        })),
+      clearPriceOverrides: () => setState({ priceOverrides: {} }),
+      toggleLockedMeal: (mealKey) =>
+        setState((s) => {
+          const exists = s.lockedMealKeys.includes(mealKey);
+          return {
+            lockedMealKeys: exists
+              ? s.lockedMealKeys.filter((k) => k !== mealKey)
+              : [...s.lockedMealKeys, mealKey],
+          };
+        }),
+    }),
+    {
+      name: "bucketup-planner-v1",
+      storage: createJSONStorage(() => idbStorage),
+      version: 1,
+    },
+  ),
+);

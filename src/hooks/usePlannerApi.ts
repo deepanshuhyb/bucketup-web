@@ -1,0 +1,32 @@
+"use client";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { apiClient } from "@/lib/api";
+import type { GeneratePlanRequest, SwapPlanRequest } from "@/types/generated";
+
+export function useRegions() {
+  return useQuery({
+    queryKey: ["regions"],
+    queryFn: apiClient.getRegions,
+  });
+}
+
+export function usePantryStaples(regionId: string) {
+  return useQuery({
+    queryKey: ["pantry-staples", regionId],
+    queryFn: () => apiClient.getPantryStaples(regionId),
+    enabled: Boolean(regionId),
+  });
+}
+
+export function useGeneratePlan() {
+  return useMutation({
+    mutationFn: (payload: GeneratePlanRequest) => apiClient.generatePlan(payload),
+  });
+}
+
+export function useSwapPlan() {
+  return useMutation({
+    mutationFn: (payload: SwapPlanRequest) => apiClient.swapPlan(payload),
+  });
+}
