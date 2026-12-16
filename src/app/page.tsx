@@ -1,14 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ListChecks, Utensils } from "lucide-react";
+import { motion } from "framer-motion";
+import { CalendarSync, ListChecks, Sparkles, Utensils } from "lucide-react";
 import { GroceryChecklist } from "@/components/planner/GroceryChecklist";
 import { MealPlanView } from "@/components/planner/MealPlanView";
 import { SetupWizard } from "@/components/planner/SetupWizard";
 import { StickyBudgetBar } from "@/components/planner/StickyBudgetBar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useGeneratePlan, useRegions, useSwapPlan } from "@/hooks/usePlannerApi";
+import {
+  useGeneratePlan,
+  useRefreshWeek,
+  useRegions,
+  useRunItBack,
+  useSwapPlan,
+} from "@/hooks/usePlannerApi";
 import { trackEvent } from "@/lib/analytics";
+import { formatMinorUnits } from "@/lib/currency";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import type { GeneratePlanRequest, MealSlot, PriceOverrideDto } from "@/types/generated";
 
@@ -16,6 +26,8 @@ export default function HomePage() {
   const regionsQuery = useRegions();
   const generateMutation = useGeneratePlan();
   const swapMutation = useSwapPlan();
+  const runItBackMutation = useRunItBack();
+  const refreshWeekMutation = useRefreshWeek();
 
   const {
     profile,
@@ -27,6 +39,7 @@ export default function HomePage() {
     checkedItems,
     priceOverrides,
     lockedMealKeys,
+    carryoverInventory,
     setProfile,
     setScale,
     setActivePlan,
@@ -84,6 +97,7 @@ export default function HomePage() {
       cook_once_eat_twice: profile.cookOnceEatTwice,
       price_overrides: buildOverridesArray(),
       locked_meals: [],
+      carryover_inventory: carryoverInventory,
       ...overrides,
     };
   };
@@ -146,6 +160,50 @@ export default function HomePage() {
     setActivePlan(updated);
   };
 
+  const handleRunItBack = async () => {
+    const req = buildRequest();
+    if (!req || !activePlan) return;
+
+    const previousMeals = activePlan.days.flatMap((d) =>
+      d.meals.map((m) => ({
+        day: m.day,
+        meal_slot: m.meal_slot,
+        recipe_id: m.recipe_id,
+      })),
+    );
+
+    const updated = await runItBackMutation.mutateAsync({
+      constraints: req,
+      previous_plan_meals: previousMeals,
+      shuffle_ratio: 0.3,
+      price_overrides: buildOverridesArray(),
+    });
+    resetCheckedItems();
+    setActivePlan(updated);
+    setShowWizard(false);
+  };
+
+  const handleRefreshNextWeek = async () => {
+    const req = buildRequest();
+    if (!req || !activePlan?.rolling_summary) return;
+    const nextWeek = Math.min(
+      activePlan.rolling_summary.total_weeks,
+      activePlan.rolling_summary.active_week_number + 1,
+    );
+    const updated = await refreshWeekMutation.mutateAsync({
+      constraints: req,
+      week_number: nextWeek,
+      remaining_budget_minor_units: Math.max(
+        1,
+        activePlan.rolling_summary.remaining_budget_minor_units,
+      ),
+      carryover_inventory: carryoverInventory,
+      price_overrides: buildOverridesArray(),
+    });
+    resetCheckedItems();
+    setActivePlan(updated);
+  };
+
   const handleApplyRecoveryAction = async (action: "veg" | "prep35" | "batch") => {
     if (action === "veg") {
       setProfile({ dietType: "veg" });
@@ -171,13 +229,18 @@ export default function HomePage() {
       {/* Top Brand Header when in Wizard */}
       {isWizardVisible && (
         <header className="mx-auto flex max-w-lg items-center justify-between px-4 pb-2 pt-5">
-          <div>
-            <span className="text-lg font-extrabold tracking-tight text-primary">
-              BucketUp
-            </span>
-            <p className="text-xs text-muted-foreground">
-              Budget &amp; Region-Aware Meal + Grocery Planner
-            </p>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+              <Utensils className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="font-display text-xl font-bold tracking-tight text-foreground">
+                BucketUp
+              </span>
+              <p className="text-xs text-muted-foreground">
+                Budget-first regional meal &amp; grocery planner
+              </p>
+            </div>
           </div>
           {activePlan && (
             <button
@@ -196,9 +259,13 @@ export default function HomePage() {
           <SetupWizard
             regions={regions}
             isLoadingRegions={regionsQuery.isLoading}
-            isGenerating={generateMutation.isPending}
-            errorMessage={generateMutation.error?.message ?? null}
+            isGenerating={generateMutation.isPending || runItBackMutation.isPending}
+            errorMessage={
+              generateMutation.error?.message ?? runItBackMutation.error?.message ?? null
+            }
+            hasPreviousPlan={Boolean(activePlan)}
             onGenerate={() => void handleGenerate()}
+            onRunItBack={() => void handleRunItBack()}
           />
         </main>
       ) : (
@@ -209,15 +276,62 @@ export default function HomePage() {
             people={people}
             days={days}
             mealsPerDay={mealsPerDay}
+            isShuffling={runItBackMutation.isPending}
             onEditSetup={() => setShowWizard(true)}
+            onRunItBack={() => void handleRunItBack()}
             onApplyMinBudget={(b) => void handleApplyMinBudget(b)}
             onApplyRecoveryAction={(a) => void handleApplyRecoveryAction(a)}
           />
 
-          <main className="mx-auto max-w-2xl px-4 pb-16 pt-4">
+          <motion.main
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+            className="mx-auto max-w-2xl space-y-4 px-4 pb-16 pt-4"
+          >
             {swapMutation.error && (
-              <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
                 {swapMutation.error.message}
+              </div>
+            )}
+
+            {/* V2 Rolling Weekly Menu Banner for 15-30 day plans */}
+            {activePlan.rolling_summary?.is_rolling_plan && (
+              <div className="rounded-2xl border border-emerald-200 bg-accent/50 p-3.5 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Badge variant="accent">
+                      <Sparkles className="h-3 w-3" /> Week{" "}
+                      {activePlan.rolling_summary.active_week_number} of{" "}
+                      {activePlan.rolling_summary.total_weeks}
+                    </Badge>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Restock reserve remaining:{" "}
+                      <strong className="text-foreground">
+                        {formatMinorUnits(
+                          activePlan.rolling_summary.remaining_budget_minor_units,
+                          activePlan.currency_code,
+                        )}
+                      </strong>
+                    </p>
+                  </div>
+                  {activePlan.rolling_summary.next_refresh_day && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={refreshWeekMutation.isPending}
+                      onClick={() => void handleRefreshNextWeek()}
+                      className="h-9 rounded-xl text-xs"
+                    >
+                      <CalendarSync className="h-3.5 w-3.5" />
+                      {refreshWeekMutation.isPending
+                        ? "Refreshing..."
+                        : `Confirm & Refresh Week ${
+                            activePlan.rolling_summary.active_week_number + 1
+                          }`}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -254,7 +368,7 @@ export default function HomePage() {
                 />
               </TabsContent>
             </Tabs>
-          </main>
+          </motion.main>
         </>
       )}
     </div>

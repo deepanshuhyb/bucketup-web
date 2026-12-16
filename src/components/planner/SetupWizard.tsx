@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +10,7 @@ import {
   Flame,
   MapPin,
   Refrigerator,
+  Repeat,
   Search,
   Sparkles,
   Store,
@@ -35,7 +37,9 @@ interface SetupWizardProps {
   isLoadingRegions: boolean;
   isGenerating: boolean;
   errorMessage?: string | null;
+  hasPreviousPlan?: boolean;
   onGenerate: () => void;
+  onRunItBack?: () => void;
 }
 
 const STEP_META = [
@@ -89,7 +93,9 @@ export function SetupWizard({
   isLoadingRegions,
   isGenerating,
   errorMessage,
+  hasPreviousPlan,
   onGenerate,
+  onRunItBack,
 }: SetupWizardProps) {
   const {
     profile,
@@ -98,14 +104,17 @@ export function SetupWizard({
     days,
     mealsPerDay,
     hasCompletedSetup,
+    carryoverInventory,
     setProfile,
     setScale,
     setHasCompletedSetup,
+    setCarryoverInventory,
   } = usePlannerStore();
 
   const [step, setStep] = useState(1);
   const [quickMode, setQuickMode] = useState(hasCompletedSetup);
   const [blacklistQuery, setBlacklistQuery] = useState("");
+  const [carryoverQuery, setCarryoverQuery] = useState("");
   const [countryFilter, setCountryFilter] = useState<string>("ALL");
 
   const selectedRegion = regions.find((r) => r.id === profile.regionId) ?? regions[0];
@@ -146,6 +155,34 @@ export function SetupWizard({
     const list = allIngredientsQuery.data?.ingredients ?? [];
     return list.filter((i) => profile.excludedIngredientIds.includes(i.ingredient_id));
   }, [allIngredientsQuery.data, profile.excludedIngredientIds]);
+
+  const filteredCarryoverOptions = useMemo(() => {
+    const q = carryoverQuery.trim().toLowerCase();
+    const list = allIngredientsQuery.data?.ingredients ?? [];
+    if (!q) return [];
+    return list
+      .filter(
+        (i) =>
+          i.canonical_name.toLowerCase().includes(q) &&
+          !carryoverInventory.some((c) => c.ingredient_id === i.ingredient_id),
+      )
+      .slice(0, 6);
+  }, [allIngredientsQuery.data, carryoverQuery, carryoverInventory]);
+
+  const toggleCarryoverItem = (ingredientId: string) => {
+    const exists = carryoverInventory.some((c) => c.ingredient_id === ingredientId);
+    if (exists) {
+      setCarryoverInventory(
+        carryoverInventory.filter((c) => c.ingredient_id !== ingredientId),
+      );
+    } else {
+      setCarryoverInventory([
+        ...carryoverInventory,
+        { ingredient_id: ingredientId, quantity_base: 500 },
+      ]);
+      setCarryoverQuery("");
+    }
+  };
 
   const budgetPresets =
     currency === "INR"
@@ -302,14 +339,83 @@ export function SetupWizard({
               </div>
             )}
 
-            <Button
-              size="lg"
-              className="w-full"
-              disabled={isGenerating}
-              onClick={onGenerate}
-            >
-              {isGenerating ? "Solving Regional Plan..." : "Generate Grocery & Meal Plan"}
-            </Button>
+            {/* Clear My Fridge Carryover (V2) */}
+            <div className="space-y-2 rounded-2xl border border-border bg-secondary/40 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-foreground">
+                  Clear My Fridge (Use Leftovers First)
+                </span>
+                <Badge variant="outline">{carryoverInventory.length} items</Badge>
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={carryoverQuery}
+                  onChange={(e) => setCarryoverQuery(e.target.value)}
+                  placeholder="Add leftover item (e.g. Chicken, Paneer, Spinach)"
+                  className="h-9 pl-8 text-xs"
+                />
+              </div>
+              {filteredCarryoverOptions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {filteredCarryoverOptions.map((item) => (
+                    <button
+                      key={item.ingredient_id}
+                      type="button"
+                      onClick={() => toggleCarryoverItem(item.ingredient_id)}
+                      className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary cursor-pointer"
+                    >
+                      + {item.canonical_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {carryoverInventory.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {carryoverInventory.map((c) => {
+                    const name =
+                      allIngredientsQuery.data?.ingredients.find(
+                        (i) => i.ingredient_id === c.ingredient_id,
+                      )?.canonical_name ?? "Leftover";
+                    return (
+                      <Badge key={c.ingredient_id} variant="accent" className="pr-1">
+                        {name}
+                        <button
+                          type="button"
+                          onClick={() => toggleCarryoverItem(c.ingredient_id)}
+                          className="ml-1 rounded-full p-0.5 hover:bg-emerald-200/60 cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={isGenerating}
+                onClick={onGenerate}
+              >
+                {isGenerating ? "Solving Regional Plan..." : "Generate Grocery & Meal Plan"}
+              </Button>
+              {hasPreviousPlan && onRunItBack && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={isGenerating}
+                  onClick={onRunItBack}
+                >
+                  <Repeat className="h-4 w-4" />
+                  Run It Back (Shuffle 30% Dishes)
+                </Button>
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -341,9 +447,17 @@ export function SetupWizard({
         <Progress value={(step / 5) * 100} />
       </div>
 
-      <Card>
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, x: 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -12 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Card className="shadow-sm">
         <CardHeader>
-          <CardTitle className="text-xl">{currentMeta.title}</CardTitle>
+          <CardTitle className="font-display text-xl">{currentMeta.title}</CardTitle>
           <CardDescription>{currentMeta.subtitle}</CardDescription>
         </CardHeader>
 
@@ -929,7 +1043,9 @@ export function SetupWizard({
             )}
           </div>
         </CardContent>
-      </Card>
+          </Card>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

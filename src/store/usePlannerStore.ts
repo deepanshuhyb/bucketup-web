@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import type {
   Appliance,
+  CarryoverItemDto,
   DietType,
   MacroGoal,
   PlanResponse,
@@ -35,6 +36,7 @@ interface PlannerStoreState {
   priceOverrides: Record<string, number>;
   lockedMealKeys: string[];
   hasCompletedSetup: boolean;
+  carryoverInventory: CarryoverItemDto[];
   setProfile: (partial: Partial<MyKitchenProfile>) => void;
   setScale: (partial: {
     budgetMinorUnits?: number;
@@ -48,6 +50,7 @@ interface PlannerStoreState {
   clearPriceOverrides: () => void;
   toggleLockedMeal: (mealKey: string) => void;
   setHasCompletedSetup: (done: boolean) => void;
+  setCarryoverInventory: (items: CarryoverItemDto[]) => void;
   resetCheckedItems: () => void;
 }
 
@@ -92,6 +95,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
       priceOverrides: {},
       lockedMealKeys: [],
       hasCompletedSetup: false,
+      carryoverInventory: [],
       setProfile: (partial) =>
         setState((s) => ({
           profile: { ...s.profile, ...partial },
@@ -126,6 +130,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
           };
         }),
       setHasCompletedSetup: (done) => setState({ hasCompletedSetup: done }),
+      setCarryoverInventory: (items) => setState({ carryoverInventory: items }),
       resetCheckedItems: () => setState({ checkedItems: {} }),
     }),
     {

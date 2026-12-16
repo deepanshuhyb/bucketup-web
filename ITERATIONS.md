@@ -3,9 +3,9 @@
 - **Role:** frontend
 - **Stack:** Next.js (App Router), Tailwind CSS, Zustand, TanStack Query, PWA
 - **Companion Repo:** https://github.com/deepanshuhyb/bucketup-backend
-- **Current Milestone:** M3
-- **Latest Iteration:** IT-005
-- **Last Updated:** 2026-12-17 00:46
+- **Current Milestone:** M4
+- **Latest Iteration:** IT-006
+- **Last Updated:** 2026-12-17 00:53
 
 ---
 
@@ -13,9 +13,9 @@
 
 ### Architecture & Key Modules
 <!-- SNAPSHOT_ARCHITECTURE_START -->
-- Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + shadcn/ui (Radix Primitives + CVA) + TanStack Query + Zustand + IndexedDB
-- UI components: `src/components/ui/` (`button`, `card`, `badge`, `input`, `switch`, `checkbox`, `progress`, `tabs`, `dialog`, `separator`)
-- Planner screens: `SetupWizard` (5-step + My Kitchen quick mode), `StickyBudgetBar` (+ Budget Reality Check dialog), `GroceryChecklist` (multi-trip, aisle-grouped, inline price override), `MealPlanView` (spoilage-first, lock/swap, scaled recipe reader)
+- Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + shadcn/ui + Framer Motion + Plus Jakarta Sans & Fraunces culinary typography
+- Food-forward warm sage/cream/terracotta design system with animated progress meters, color-coded aisle pills, and slot-tinted meal cards
+- M4 Retention & Cook features: `CookModeModal` (Screen Wake Lock + scaled prep checklist + inline step timers), Clear My Fridge carryover picker, Run It Back 30% shuffle, and Rolling Week 2+ refresh banner
 <!-- SNAPSHOT_ARCHITECTURE_END -->
 
 ### Active Contracts, Schemas & Endpoints
@@ -36,6 +36,12 @@
 ## Iteration Log
 
 <!-- ITERATION_LOG_START -->
+### [IT-006] 2026-12-17 00:53 · `major` · `M4` — Redesign animated food-app UI and ship M4 Cook Mode, Clear My Fridge, Run It Back & Rolling Weeks
+- **Summary:** Overhauled UI with warm culinary typography (Fraunces + Plus Jakarta Sans), Framer Motion transitions, color-coded aisle cards, and slot-tinted meal cards; added Hands-Free Cook Mode (Wake Lock + inline timers), Clear My Fridge carryover picker, Run It Back 30% shuffle, and Rolling Week refresh.
+- **Files:** `package.json`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/lib/api.ts`, `src/hooks/usePlannerApi.ts`, `src/store/usePlannerStore.ts`, `src/components/planner/CookModeModal.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`, `src/components/planner/SetupWizard.tsx`, `tests/e2e/planner.spec.ts`
+- **Cross-Repo Impact:** Wired to bucketup-backend /plan/run-it-back, /plan/refresh-week, and carryover_inventory.
+- **Verification:** pnpm typecheck (0 errors), pnpm build (succeeded), pnpm test:e2e (1 passed in 5.5s), mobile visual check at 390x844 (0 overflow, 0 console errors)
+
 ### [IT-005] 2026-12-17 00:46 · `major` · `M3` — Add WhatsApp export, offline PWA Service Worker, PostHog funnel, Vercel config, and Playwright E2E
 - **Summary:** Implemented WhatsApp markdown trip export (Copy & Share), 192/512 PNG PWA icons + Service Worker (public/sw.js), zero-PII PostHog funnel events, vercel.json PWA headers, and Playwright mobile E2E tests.
 - **Files:** `public/sw.js`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `src/app/manifest.ts`, `src/app/layout.tsx`, `src/components/ServiceWorkerRegistrar.tsx`, `src/lib/exportWhatsapp.ts`, `src/lib/analytics.ts`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/SetupWizard.tsx`, `src/app/page.tsx`, `vercel.json`, `playwright.config.ts`, `tests/e2e/planner.spec.ts`, `package.json`, `.env.example`, `.gitignore`

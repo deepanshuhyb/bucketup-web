@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, SlidersHorizontal, Sparkles } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Flame,
+  Repeat,
+  SlidersHorizontal,
+  Sparkles,
+  Utensils,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Progress } from "@/components/ui/progress";
 import { formatMinorUnits } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import type { PlanResponse, TripGroceryItemDto } from "@/types/generated";
@@ -34,7 +42,9 @@ interface StickyBudgetBarProps {
   people: number;
   days: number;
   mealsPerDay: number;
+  isShuffling?: boolean;
   onEditSetup: () => void;
+  onRunItBack?: () => void;
   onApplyMinBudget: (minBudget: number) => void;
   onApplyRecoveryAction: (action: "veg" | "prep35" | "batch") => void;
 }
@@ -45,7 +55,9 @@ export function StickyBudgetBar({
   people,
   days,
   mealsPerDay,
+  isShuffling,
   onEditSetup,
+  onRunItBack,
   onApplyMinBudget,
   onApplyRecoveryAction,
 }: StickyBudgetBarProps) {
@@ -63,53 +75,82 @@ export function StickyBudgetBar({
   );
 
   const budget = plan.scoreboard.budget_minor_units;
-  const pct = budget > 0 ? Math.round((liveTotal / budget) * 100) : 100;
+  const pct = budget > 0 ? Math.min(100, Math.round((liveTotal / budget) * 100)) : 100;
   const isWithinBudget = liveTotal <= budget;
   const totalServings = Math.max(1, people * days * mealsPerDay);
   const liveCostPerMeal = Math.round(liveTotal / totalServings);
-
   const hasOverrides = Object.keys(priceOverrides).length > 0;
 
   return (
     <>
-      <div className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
+      <div className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-2xl flex-col gap-2.5 px-4 py-3">
+          {/* Top Brand + Budget Row */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <span className="text-lg font-bold tracking-tight">
-                {formatMinorUnits(liveTotal, currency)}
-              </span>
-              <span className="text-xs font-medium text-muted-foreground">
-                / {formatMinorUnits(budget, currency)}
-              </span>
-              {hasOverrides && (
-                <Badge variant="outline" className="text-[11px]">
-                  Live edited
-                </Badge>
-              )}
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+                <Utensils className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-baseline gap-1.5">
+                  <motion.span
+                    key={liveTotal}
+                    initial={{ scale: 1.06, color: "#166534" }}
+                    animate={{ scale: 1, color: "var(--foreground)" }}
+                    transition={{ duration: 0.25 }}
+                    className="text-lg font-extrabold tracking-tight"
+                  >
+                    {formatMinorUnits(liveTotal, currency)}
+                  </motion.span>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    / {formatMinorUnits(budget, currency)}
+                  </span>
+                  {hasOverrides && (
+                    <Badge variant="outline" className="text-[10px]">
+                      Edited
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {isWithinBudget ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                      <CheckCircle2 className="h-3 w-3" /> On Budget
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setRealityOpen(true)}
+                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-destructive underline underline-offset-2"
+                    >
+                      <AlertTriangle className="h-3 w-3" />
+                      +{formatMinorUnits(liveTotal - budget, currency)} Over
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {isWithinBudget ? (
-                <Badge variant="accent">
-                  <CheckCircle2 className="h-3 w-3" /> On Budget
-                </Badge>
-              ) : (
-                <button
+            <div className="flex items-center gap-1.5">
+              {onRunItBack && (
+                <Button
                   type="button"
-                  onClick={() => setRealityOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800 hover:bg-red-100"
+                  variant="outline"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={onRunItBack}
+                  title="Repeat week with 30% dish shuffle"
+                  className="h-8 gap-1 rounded-xl px-2.5 text-xs"
                 >
-                  <AlertTriangle className="h-3 w-3" />
-                  +{formatMinorUnits(liveTotal - budget, currency)} Over
-                </button>
+                  <Repeat className={cn("h-3.5 w-3.5", isShuffling && "animate-spin")} />
+                  <span className="hidden sm:inline">Shuffle</span>
+                </Button>
               )}
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={onEditSetup}
-                className="h-8 gap-1 px-2.5 text-xs"
+                className="h-8 gap-1 rounded-xl px-2.5 text-xs"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Edit
@@ -117,43 +158,46 @@ export function StickyBudgetBar({
             </div>
           </div>
 
-          <Progress
-            value={pct}
-            indicatorClassName={cn(
-              isWithinBudget ? "bg-primary" : "bg-destructive",
-            )}
-          />
+          {/* Animated Progress Bar */}
+          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${pct}%` }}
+              transition={{ type: "spring", stiffness: 220, damping: 28 }}
+              className={cn(
+                "h-full rounded-full",
+                isWithinBudget
+                  ? "bg-gradient-to-r from-emerald-600 to-green-500"
+                  : "bg-gradient-to-r from-amber-500 to-red-600",
+              )}
+            />
+          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              <strong className="text-foreground">
-                {formatMinorUnits(liveCostPerMeal, currency)}
-              </strong>
-              /meal ·{" "}
-              <strong className="text-foreground">
-                {plan.scoreboard.daily_kcal_per_person}
-              </strong>{" "}
-              kcal ·{" "}
-              <strong className="text-foreground">
-                {plan.scoreboard.daily_protein_g_per_person}g
-              </strong>{" "}
-              protein/day
+          {/* Bento Macro Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 font-semibold text-foreground">
+              {formatMinorUnits(liveCostPerMeal, currency)}/meal
             </span>
-
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800">
+              <Flame className="h-3 w-3" /> {plan.scoreboard.daily_kcal_per_person} kcal
+            </span>
+            <span className="rounded-full bg-accent px-2.5 py-0.5 font-semibold text-accent-foreground">
+              {plan.scoreboard.daily_protein_g_per_person}g protein/day
+            </span>
             {!plan.budget_reality_check.is_feasible && (
               <button
                 type="button"
                 onClick={() => setRealityOpen(true)}
-                className="font-semibold text-amber-700 underline underline-offset-2 cursor-pointer"
+                className="ml-auto font-semibold text-amber-700 underline underline-offset-2 cursor-pointer"
               >
-                View Budget Reality Check
+                Fix Budget
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Screen 4: Budget Reality Check Bottom Sheet / Dialog */}
+      {/* Screen 4: Budget Reality Check Bottom Sheet */}
       <Dialog open={realityOpen} onOpenChange={setRealityOpen}>
         <DialogContent>
           <DialogHeader>
@@ -185,7 +229,7 @@ export function StickyBudgetBar({
           </DialogHeader>
 
           <div className="mt-4 space-y-3">
-            <div className="rounded-xl border border-emerald-200 bg-accent/50 p-3.5">
+            <div className="rounded-2xl border border-emerald-200 bg-accent/50 p-3.5">
               <p className="text-sm font-semibold">Keep this exact plan</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Raise your budget to match the lowest-cost store packs for these meals.
@@ -229,7 +273,7 @@ export function StickyBudgetBar({
               return (
                 <div
                   key={idx}
-                  className="rounded-xl border border-border bg-card p-3.5 shadow-xs"
+                  className="rounded-2xl border border-border bg-card p-3.5 shadow-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold">{sug.title}</p>

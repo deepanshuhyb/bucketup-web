@@ -1,17 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
+  ChefHat,
   Clock,
+  Coffee,
   Flame,
   Lock,
+  Moon,
   RefreshCw,
+  Sun,
+  Sunrise,
   Unlock,
 } from "lucide-react";
+import { CookModeModal } from "@/components/planner/CookModeModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +29,36 @@ import { Separator } from "@/components/ui/separator";
 import { formatQuantity } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import type { MealSlot, PlannedMealDto, PlanResponse } from "@/types/generated";
+
+const SLOT_STYLE: Record<
+  MealSlot,
+  { label: string; badgeClass: string; accentBar: string; Icon: typeof Sun }
+> = {
+  breakfast: {
+    label: "Breakfast",
+    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+    accentBar: "border-l-amber-400",
+    Icon: Sunrise,
+  },
+  lunch: {
+    label: "Lunch",
+    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    accentBar: "border-l-emerald-500",
+    Icon: Sun,
+  },
+  snack: {
+    label: "Snack",
+    badgeClass: "bg-rose-50 text-rose-800 border-rose-200",
+    accentBar: "border-l-rose-400",
+    Icon: Coffee,
+  },
+  dinner: {
+    label: "Dinner",
+    badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    accentBar: "border-l-indigo-400",
+    Icon: Moon,
+  },
+};
 
 interface MealPlanViewProps {
   plan: PlanResponse;
@@ -40,120 +76,155 @@ export function MealPlanView({
   onSwapMeal,
 }: MealPlanViewProps) {
   const [activeMeal, setActiveMeal] = useState<PlannedMealDto | null>(null);
+  const [cookMeal, setCookMeal] = useState<PlannedMealDto | null>(null);
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-5">
         {plan.days.map((day) => (
-          <Card key={day.day}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
-                Day {day.day} · Trip {day.trip_index}
-              </CardTitle>
+          <section key={day.day} className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="font-display text-base font-bold text-foreground">
+                Day {day.day}{" "}
+                <span className="text-xs font-sans font-medium text-muted-foreground">
+                  · Trip {day.trip_index}
+                </span>
+              </h3>
               {day.day === 1 && (
                 <Badge variant="warning">Shortest Shelf-Life First</Badge>
               )}
-            </CardHeader>
+            </div>
 
-            <CardContent className="space-y-3">
-              {day.meals.map((meal) => {
-                const isLocked = lockedMealKeys.includes(meal.meal_key);
-                return (
-                  <div
-                    key={meal.meal_key}
-                    className={cn(
-                      "rounded-xl border p-3.5 transition-colors",
-                      isLocked
-                        ? "border-primary/50 bg-accent/30"
-                        : "border-border bg-secondary/25",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="outline" className="uppercase text-[10px]">
-                            {meal.meal_slot}
+            <div className="space-y-2.5">
+              <AnimatePresence mode="popLayout">
+                {day.meals.map((meal) => {
+                  const isLocked = lockedMealKeys.includes(meal.meal_key);
+                  const slotMeta = SLOT_STYLE[meal.meal_slot];
+                  const SlotIcon = slotMeta.Icon;
+
+                  return (
+                    <motion.div
+                      key={`${meal.meal_key}-${meal.recipe_id}`}
+                      layout
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.97 }}
+                      transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                      className={cn(
+                        "rounded-2xl border border-l-4 bg-card p-4 shadow-xs transition-colors",
+                        slotMeta.accentBar,
+                        isLocked ? "border-primary/50 bg-accent/25" : "border-border",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
+                            slotMeta.badgeClass,
+                          )}
+                        >
+                          <SlotIcon className="h-3 w-3" />
+                          {slotMeta.label}
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          <Clock className="h-3 w-3" /> {meal.prep_time_mins}m
+                        </span>
+
+                        {meal.is_batch_cooked && (
+                          <Badge variant="accent">
+                            <Flame className="h-3 w-3" /> Batch 2× → Day {day.day + 1} Lunch
                           </Badge>
-                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <Clock className="h-3 w-3" /> {meal.prep_time_mins}m
-                          </span>
-                          {meal.is_batch_cooked && (
-                            <Badge variant="accent">
-                              <Flame className="h-3 w-3" /> Batch 2× (Serves Day {day.day + 1} Lunch)
-                            </Badge>
-                          )}
-                          {meal.is_batch_leftover && (
-                            <Badge variant="secondary">From Day {day.day - 1} Batch</Badge>
-                          )}
-                        </div>
-
-                        <h4 className="mt-1.5 text-sm font-bold text-foreground">
-                          {meal.recipe_name}
-                        </h4>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {meal.kcal_per_serving} kcal · {meal.protein_g_per_serving}g protein ·{" "}
-                          {meal.servings} serving{meal.servings > 1 ? "s" : ""}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant={isLocked ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => onToggleLock(meal.meal_key)}
-                        className="h-8 px-2.5 text-xs"
-                      >
-                        {isLocked ? (
-                          <>
-                            <Lock className="h-3.5 w-3.5" /> Locked
-                          </>
-                        ) : (
-                          <>
-                            <Unlock className="h-3.5 w-3.5" /> Lock
-                          </>
                         )}
-                      </Button>
+                        {meal.is_batch_leftover && (
+                          <Badge variant="secondary">From Day {day.day - 1} Batch</Badge>
+                        )}
+                      </div>
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isSwapping || isLocked}
-                        onClick={() =>
-                          onSwapMeal(meal.day, meal.meal_slot, meal.meal_key, meal.recipe_id)
-                        }
-                        className="h-8 px-2.5 text-xs"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        1-Tap Swap
-                      </Button>
+                      <h4 className="mt-2 text-base font-bold leading-snug text-foreground">
+                        {meal.recipe_name}
+                      </h4>
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActiveMeal(meal)}
-                        className="ml-auto h-8 px-2.5 text-xs text-primary"
-                      >
-                        <BookOpen className="h-3.5 w-3.5" />
-                        Recipe
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
+                      <p className="mt-1 text-xs font-medium text-muted-foreground">
+                        {meal.kcal_per_serving} kcal ·{" "}
+                        <strong className="text-foreground">
+                          {meal.protein_g_per_serving}g protein
+                        </strong>{" "}
+                        · {meal.servings} serving{meal.servings > 1 ? "s" : ""}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant={isLocked ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => onToggleLock(meal.meal_key)}
+                          className="h-8 rounded-xl px-2.5 text-xs"
+                        >
+                          {isLocked ? (
+                            <>
+                              <Lock className="h-3.5 w-3.5" /> Locked
+                            </>
+                          ) : (
+                            <>
+                              <Unlock className="h-3.5 w-3.5" /> Lock
+                            </>
+                          )}
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isSwapping || isLocked}
+                          onClick={() =>
+                            onSwapMeal(meal.day, meal.meal_slot, meal.meal_key, meal.recipe_id)
+                          }
+                          className="h-8 rounded-xl px-2.5 text-xs"
+                        >
+                          <RefreshCw className={cn("h-3.5 w-3.5", isSwapping && "animate-spin")} />
+                          1-Tap Swap
+                        </Button>
+
+                        <div className="ml-auto flex gap-1.5">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setCookMeal(meal)}
+                            className="h-8 rounded-xl px-2.5 text-xs font-semibold text-primary"
+                          >
+                            <ChefHat className="h-3.5 w-3.5" />
+                            Cook Mode
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setActiveMeal(meal)}
+                            className="h-8 rounded-xl px-2.5 text-xs text-primary"
+                          >
+                            <BookOpen className="h-3.5 w-3.5" />
+                            Recipe
+                          </Button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          </section>
         ))}
       </div>
 
-      {/* Screen 5: V1 Scaled Recipe Detail Reader */}
+      {/* Screen 5: V1 Scaled Recipe Reader */}
       <Dialog open={Boolean(activeMeal)} onOpenChange={(open) => !open && setActiveMeal(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{activeMeal?.recipe_detail.name}</DialogTitle>
+            <DialogTitle className="font-display text-xl">
+              {activeMeal?.recipe_detail.name}
+            </DialogTitle>
             <DialogDescription>
               {activeMeal?.recipe_detail.prep_time_mins} mins · Scaled for{" "}
               <strong className="text-foreground">
@@ -168,6 +239,18 @@ export function MealPlanView({
 
           {activeMeal && (
             <div className="mt-4 space-y-4">
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => {
+                  const target = activeMeal;
+                  setActiveMeal(null);
+                  setCookMeal(target);
+                }}
+              >
+                <ChefHat className="h-4 w-4" /> Launch Hands-Free Cook Mode
+              </Button>
+
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Scaled Ingredients
@@ -215,6 +298,13 @@ export function MealPlanView({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* V2 Hands-Free Cook Mode (Wake Lock + Inline Timers) */}
+      <CookModeModal
+        meal={cookMeal}
+        unitSystem={plan.display_unit_system}
+        onClose={() => setCookMeal(null)}
+      />
     </>
   );
 }

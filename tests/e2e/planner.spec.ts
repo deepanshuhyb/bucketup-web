@@ -49,7 +49,14 @@ test.describe("BucketUp Mobile-First Planner E2E", () => {
 
     await page.getByRole("button", { name: "Recipe" }).first().click();
     await expect(page.getByText("Scaled Ingredients")).toBeVisible();
-    await page.getByRole("button", { name: "Close dialog" }).click();
+    await page.getByRole("button", { name: /Launch Hands-Free Cook Mode/i }).click();
+    await expect(page.getByText("Hands-Free Cook Mode")).toBeVisible();
+    await page.getByRole("button", { name: "Start" }).first().click();
+    await page.getByRole("button", { name: "Exit Cook Mode" }).click();
+
+    // Test Run It Back Shuffle button in sticky header
+    await page.getByRole("button", { name: /Shuffle/i }).click();
+    await expect(page.getByRole("tab", { name: /Grocery List/i })).toBeVisible();
 
     // Reload persistence (My Kitchen + activePlan persisted in IndexedDB)
     await page.reload();

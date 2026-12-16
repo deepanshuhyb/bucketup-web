@@ -3,8 +3,10 @@ import type {
   GeneratePlanRequest,
   PantryStaplesResponse,
   PlanResponse,
+  RefreshWeekRequest,
   RegionalIngredientsResponse,
   RegionsResponse,
+  RunItBackRequest,
   SwapPlanRequest,
 } from "@/types/generated";
 
@@ -65,6 +67,16 @@ export const apiClient = {
     }),
   swapPlan: (payload: SwapPlanRequest) =>
     requestJson<PlanResponse>("/api/v1/plan/swap", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  runItBack: (payload: RunItBackRequest) =>
+    requestJson<PlanResponse>("/api/v1/plan/run-it-back", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  refreshWeek: (payload: RefreshWeekRequest) =>
+    requestJson<PlanResponse>("/api/v1/plan/refresh-week", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
