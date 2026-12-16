@@ -34,7 +34,7 @@ import { computeLiveItemTotal } from "@/components/planner/StickyBudgetBar";
 import { trackEvent } from "@/lib/analytics";
 import { formatMinorUnits, majorToMinorUnits, minorToMajorUnits } from "@/lib/currency";
 import { formatTripForWhatsApp } from "@/lib/exportWhatsapp";
-import { formatQuantity } from "@/lib/units";
+import { formatQuantity, formatPackLabel } from "@/lib/units";
 import { SPRING_SNAPPY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type {
@@ -114,6 +114,7 @@ export function GroceryChecklist({
   );
   const [editingItem, setEditingItem] = useState<TripGroceryItemDto | null>(null);
   const [editPackPrices, setEditPackPrices] = useState<Record<string, string>>({});
+  const [priceError, setPriceError] = useState<string | null>(null);
   const [copiedTrip, setCopiedTrip] = useState(false);
   const [collapsedAisles, setCollapsedAisles] = useState<Record<string, boolean>>({});
 
@@ -158,6 +159,7 @@ export function GroceryChecklist({
       const effective = priceOverrides[pk.store_pack_id] ?? pk.unit_price_minor_units;
       initial[pk.store_pack_id] = String(minorToMajorUnits(effective));
     }
+    setPriceError(null);
     setEditPackPrices(initial);
     setEditingItem(item);
   };
@@ -165,12 +167,19 @@ export function GroceryChecklist({
   const savePriceEditor = () => {
     if (!editingItem) return;
     for (const pk of editingItem.packs) {
-      const raw = Number(editPackPrices[pk.store_pack_id]);
-      if (Number.isFinite(raw) && raw > 0) {
-        onSetPriceOverride(pk.store_pack_id, majorToMinorUnits(raw));
+      const rawText = (editPackPrices[pk.store_pack_id] ?? "").trim();
+      const raw = Number(rawText);
+      if (!rawText || !Number.isFinite(raw) || raw <= 0) {
+        setPriceError(`Enter a valid price greater than 0 for ${pk.pack_label}.`);
+        return;
       }
     }
+    for (const pk of editingItem.packs) {
+      const raw = Number(editPackPrices[pk.store_pack_id]);
+      onSetPriceOverride(pk.store_pack_id, majorToMinorUnits(raw));
+    }
     trackEvent("price_overridden", { ingredient: editingItem.canonical_name });
+    setPriceError(null);
     setEditingItem(null);
   };
 
@@ -459,53 +468,69 @@ export function GroceryChecklist({
                                 </div>
                               </div>
 
-                              {item.carried_over_from_trip_1 ? (
-                                <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                                  <PackageCheck className="h-3.5 w-3.5" />
-                                  Use{" "}
-                                  {formatQuantity(
-                                    item.required_quantity_base,
-                                    item.base_unit,
-                                    plan.display_unit_system,
-                                  )}{" "}
-                                  from Day 1 bulk pack
-                                </p>
-                              ) : (
-                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                  <span className="rounded-lg bg-secondary px-2 py-0.5 font-semibold text-foreground">
-                                    {item.packs
-                                      .map((p) => `${p.count}× ${p.pack_label}`)
-                                      .join(" + ")}
-                                  </span>
-                                  <span className="text-muted-foreground">
-                                    Uses{" "}
-                                    {formatQuantity(
-                                      item.required_quantity_base,
-                                      item.base_unit,
-                                      plan.display_unit_system,
-                                    )}
-                                    {item.leftover_quantity_base > 0 &&
-                                      ` · ${formatQuantity(
-                                        item.leftover_quantity_base,
+                              <div className="flex flex-col gap-1.5">
+                                {item.carried_over_from_trip_1 ? (
+                                  <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                    <PackageCheck className="h-3.5 w-3.5 shrink-0" />
+                                    <span>
+                                      Use{" "}
+                                      {formatQuantity(
+                                        item.required_quantity_base,
                                         item.base_unit,
                                         plan.display_unit_system,
-                                      )} rolls over`}
-                                  </span>
-                                </div>
-                              )}
+                                      )}{" "}
+                                      from Day 1 bulk pack
+                                    </span>
+                                  </p>
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                    <span className="rounded-lg bg-secondary px-2 py-0.5 font-semibold text-foreground">
+                                      {item.packs
+                                        .map(
+                                          (p) =>
+                                            `${p.count}× ${formatPackLabel(
+                                              p.pack_label,
+                                              p.pack_quantity_base,
+                                              item.base_unit,
+                                              plan.display_unit_system,
+                                            )}`,
+                                        )
+                                        .join(" + ")}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      Uses{" "}
+                                      {formatQuantity(
+                                        item.required_quantity_base,
+                                        item.base_unit,
+                                        plan.display_unit_system,
+                                      )}
+                                      {item.leftover_quantity_base > 0 &&
+                                        ` · ${formatQuantity(
+                                          item.leftover_quantity_base,
+                                          item.base_unit,
+                                          plan.display_unit_system,
+                                        )} rolls over`}
+                                    </span>
+                                  </div>
+                                )}
 
-                              {item.is_in_season && (
-                                <Badge variant="accent" className="rounded-lg font-medium">
-                                  <Leaf className="h-3 w-3" /> In Season
-                                </Badge>
-                              )}
+                                {(item.is_in_season || item.storage_tip) && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {item.is_in_season && (
+                                      <Badge variant="accent" className="rounded-lg font-medium">
+                                        <Leaf className="h-3 w-3" /> In Season
+                                      </Badge>
+                                    )}
 
-                              {item.storage_tip && (
-                                <Badge variant="warning" className="rounded-lg font-medium">
-                                  <Snowflake className="h-3 w-3" />
-                                  {item.storage_tip.message}
-                                </Badge>
-                              )}
+                                    {item.storage_tip && (
+                                      <Badge variant="warning" className="rounded-lg font-medium">
+                                        <Snowflake className="h-3 w-3" />
+                                        {item.storage_tip.message}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </motion.div>
@@ -556,15 +581,22 @@ export function GroceryChecklist({
                   min={0.01}
                   step="0.5"
                   value={editPackPrices[pk.store_pack_id] ?? ""}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setPriceError(null);
                     setEditPackPrices((prev) => ({
                       ...prev,
                       [pk.store_pack_id]: e.target.value,
-                    }))
-                  }
+                    }));
+                  }}
                 />
               </div>
             ))}
+
+            {priceError && (
+              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+                {priceError}
+              </p>
+            )}
 
             <div className="flex gap-2 pt-2">
               <Button

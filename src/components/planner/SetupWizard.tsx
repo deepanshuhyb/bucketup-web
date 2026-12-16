@@ -11,6 +11,7 @@ import {
   MapPin,
   Refrigerator,
   Repeat,
+  RotateCcw,
   Search,
   Sparkles,
   Store,
@@ -46,6 +47,7 @@ interface SetupWizardProps {
   hasPreviousPlan?: boolean;
   onGenerate: () => void;
   onRunItBack?: () => void;
+  onResetAll?: () => void;
 }
 
 const STEP_META = [
@@ -102,6 +104,7 @@ export function SetupWizard({
   hasPreviousPlan,
   onGenerate,
   onRunItBack,
+  onResetAll,
 }: SetupWizardProps) {
   const {
     profile,
@@ -115,6 +118,7 @@ export function SetupWizard({
     setScale,
     setHasCompletedSetup,
     setCarryoverInventory,
+    clearPriceOverrides,
   } = usePlannerStore();
 
   const [step, setStep] = useState(1);
@@ -122,6 +126,7 @@ export function SetupWizard({
   const [quickMode, setQuickMode] = useState(hasCompletedSetup);
   const [blacklistQuery, setBlacklistQuery] = useState("");
   const [carryoverQuery, setCarryoverQuery] = useState("");
+  const [pantryQueryText, setPantryQueryText] = useState("");
   const [countryFilter, setCountryFilter] = useState<string>("ALL");
 
   const goToStep = (nextStep: number) => {
@@ -148,6 +153,48 @@ export function SetupWizard({
     }
     return groups;
   }, [regions]);
+
+  const filteredPantryStaples = useMemo(() => {
+    const list = pantryQuery.data?.staples ?? [];
+    const q = pantryQueryText.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((st) => st.canonical_name.toLowerCase().includes(q));
+  }, [pantryQuery.data, pantryQueryText]);
+
+  const hasCookingGear = COOKING_GEAR.some((g) => profile.appliances.includes(g.value));
+  const hasFridge = profile.appliances.includes("fridge");
+  const isBudgetValid = Number.isFinite(budgetMinorUnits) && budgetMinorUnits > 0;
+
+  const selectRegionAndDefaults = (r: RegionDto) => {
+    clearPriceOverrides();
+    setProfile({
+      regionId: r.id,
+      storeId: r.stores[0]?.id ?? "",
+      pantryIngredientIds: [],
+      excludedIngredientIds: [],
+    });
+    setScale({
+      budgetMinorUnits:
+        r.currency_code === "INR"
+          ? 200_000
+          : r.currency_code === "EUR"
+            ? 11_000
+            : 12_000,
+    });
+  };
+
+  const handleCountrySelect = (code: string) => {
+    setCountryFilter(code);
+    const matching =
+      code === "ALL"
+        ? regions
+        : code === "EU"
+          ? regions.filter((r) => ["DE", "FR", "IT"].includes(r.country_code))
+          : regions.filter((r) => r.country_code === code);
+    if (matching.length > 0 && !matching.some((r) => r.id === selectedRegion?.id)) {
+      selectRegionAndDefaults(matching[0]);
+    }
+  };
 
   const filteredRegions = useMemo(() => {
     if (countryFilter === "ALL") return regions;
@@ -253,42 +300,74 @@ export function SetupWizard({
       >
         <Card className="border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-card to-card dark:border-emerald-500/25 dark:from-emerald-950/35">
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="accent">
                 <Sparkles className="h-3 w-3" /> My Kitchen Saved
               </Badge>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setQuickMode(false);
-                  setDirection(-1);
-                  setStep(1);
-                }}
-              >
-                Edit Kitchen &amp; Store
-              </Button>
+              <div className="flex items-center gap-1">
+                {onResetAll && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setQuickMode(false);
+                      setStep(1);
+                      onResetAll();
+                    }}
+                    className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setQuickMode(false);
+                    setDirection(-1);
+                    setStep(1);
+                  }}
+                >
+                  Edit Kitchen &amp; Store
+                </Button>
+              </div>
             </div>
             <CardTitle className="pt-1 font-display text-xl">Quick Plan Generator</CardTitle>
             <CardDescription>
               {selectedRegion.sub_region} · {selectedStore.name} ·{" "}
               {DIET_OPTIONS.find((d) => d.value === profile.dietType)?.label} ·{" "}
-              {profile.pantryIngredientIds.length} pantry staples owned
+              {profile.pantryIngredientIds.length} pantry{" "}
+              {profile.pantryIngredientIds.length === 1 ? "staple" : "staples"} owned
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <label
+                htmlFor="quick-budget-input"
+                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              >
                 Total Grocery Budget ({currency})
               </label>
               <Input
+                id="quick-budget-input"
                 type="number"
                 min={1}
+                placeholder="Enter positive budget"
                 value={minorToMajorUnits(budgetMinorUnits) || ""}
-                onChange={(e) =>
-                  setScale({ budgetMinorUnits: majorToMinorUnits(Number(e.target.value)) })
-                }
+                onChange={(e) => {
+                  const val = Math.max(0, Number(e.target.value));
+                  setScale({
+                    budgetMinorUnits: Number.isFinite(val) ? majorToMinorUnits(val) : 0,
+                  });
+                }}
               />
+              {!isBudgetValid && (
+                <p className="text-xs font-medium text-destructive">
+                  Enter a grocery budget greater than 0.
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 {budgetPresets.map((preset) => (
                   <motion.button
@@ -343,6 +422,8 @@ export function SetupWizard({
                     type="button"
                     variant="ghost"
                     size="sm"
+                    aria-label="Decrease people"
+                    disabled={people <= 1}
                     className="h-8 w-8 p-0"
                     onClick={() => setScale({ people: Math.max(1, people - 1) })}
                   >
@@ -361,6 +442,8 @@ export function SetupWizard({
                     type="button"
                     variant="ghost"
                     size="sm"
+                    aria-label="Increase people"
+                    disabled={people >= 8}
                     className="h-8 w-8 p-0"
                     onClick={() => setScale({ people: Math.min(8, people + 1) })}
                   >
@@ -382,30 +465,40 @@ export function SetupWizard({
                 <span className="text-xs font-bold text-foreground">
                   Clear My Fridge (Use Leftovers First)
                 </span>
-                <Badge variant="outline">{carryoverInventory.length} items</Badge>
+                <Badge variant="outline" className="whitespace-nowrap">
+                  {carryoverInventory.length}{" "}
+                  {carryoverInventory.length === 1 ? "item" : "items"}
+                </Badge>
               </div>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-3 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
+                  aria-label="Add leftover ingredient"
                   value={carryoverQuery}
                   onChange={(e) => setCarryoverQuery(e.target.value)}
-                  placeholder="Add leftover item (e.g. Chicken, Paneer, Spinach)"
+                  placeholder="Add leftover (e.g. Paneer, Rice)"
                   className="h-9 pl-8 text-xs"
                 />
               </div>
-              {filteredCarryoverOptions.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {filteredCarryoverOptions.map((item) => (
-                    <button
-                      key={item.ingredient_id}
-                      type="button"
-                      onClick={() => toggleCarryoverItem(item.ingredient_id)}
-                      className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary cursor-pointer"
-                    >
-                      + {item.canonical_name}
-                    </button>
-                  ))}
-                </div>
+              {carryoverQuery.trim().length > 0 && filteredCarryoverOptions.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No matching ingredients in {selectedRegion.sub_region}.
+                </p>
+              ) : (
+                filteredCarryoverOptions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {filteredCarryoverOptions.map((item) => (
+                      <button
+                        key={item.ingredient_id}
+                        type="button"
+                        onClick={() => toggleCarryoverItem(item.ingredient_id)}
+                        className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary cursor-pointer"
+                      >
+                        + {item.canonical_name}
+                      </button>
+                    ))}
+                  </div>
+                )
               )}
               {carryoverInventory.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
@@ -428,6 +521,7 @@ export function SetupWizard({
                             {name}
                             <button
                               type="button"
+                              aria-label={`Remove ${name}`}
                               onClick={() => toggleCarryoverItem(c.ingredient_id)}
                               className="ml-1 rounded-full p-0.5 hover:bg-emerald-200/60 dark:hover:bg-emerald-500/30 cursor-pointer"
                             >
@@ -456,7 +550,7 @@ export function SetupWizard({
               <Button
                 size="lg"
                 className="w-full"
-                disabled={isGenerating}
+                disabled={isGenerating || !isBudgetValid}
                 onClick={onGenerate}
               >
                 {isGenerating ? "Solving Regional Plan..." : "Generate Grocery & Meal Plan"}
@@ -514,14 +608,15 @@ export function SetupWizard({
             const num = idx + 1;
             const isCurrent = step === num;
             const isDone = num < step;
+            const canJump = hasCompletedSetup || num <= step;
             return (
               <button
                 key={meta.title}
                 type="button"
                 aria-label={`Go to step ${num}: ${meta.title}`}
-                disabled={num > step}
+                disabled={!canJump}
                 onClick={() => {
-                  if (num < step) goToStep(num);
+                  if (canJump && num !== step) goToStep(num);
                 }}
                 className={cn(
                   "relative flex h-8 items-center justify-center gap-1 rounded-xl border text-[11px] font-bold transition-colors",
@@ -529,7 +624,9 @@ export function SetupWizard({
                     ? "border-primary/40 text-primary-foreground"
                     : isDone
                       ? "border-emerald-300/60 bg-accent/70 text-accent-foreground hover:bg-accent cursor-pointer dark:border-emerald-500/30"
-                      : "border-border bg-secondary/40 text-muted-foreground/70 cursor-default",
+                      : canJump
+                        ? "border-border bg-card text-foreground hover:bg-secondary cursor-pointer"
+                        : "border-border bg-secondary/40 text-muted-foreground/70 cursor-default",
                 )}
               >
                 {isCurrent && (
@@ -574,18 +671,30 @@ export function SetupWizard({
               className="space-y-5"
             >
               <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <label
+                  htmlFor="step1-budget-input"
+                  className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                >
                   Total Grocery Budget ({currency})
                 </label>
                 <Input
+                  id="step1-budget-input"
                   type="number"
                   min={1}
-                  placeholder="Enter budget"
+                  placeholder="Enter positive budget"
                   value={minorToMajorUnits(budgetMinorUnits) || ""}
-                  onChange={(e) =>
-                    setScale({ budgetMinorUnits: majorToMinorUnits(Number(e.target.value)) })
-                  }
+                  onChange={(e) => {
+                    const val = Math.max(0, Number(e.target.value));
+                    setScale({
+                      budgetMinorUnits: Number.isFinite(val) ? majorToMinorUnits(val) : 0,
+                    });
+                  }}
                 />
+                {!isBudgetValid && (
+                  <p className="text-xs font-medium text-destructive">
+                    Enter a grocery budget greater than 0 to continue.
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {budgetPresets.map((preset) => (
                     <motion.button
@@ -653,6 +762,8 @@ export function SetupWizard({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label="Decrease people"
+                      disabled={people <= 1}
                       className="h-8 w-8 p-0"
                       onClick={() => setScale({ people: Math.max(1, people - 1) })}
                     >
@@ -671,6 +782,8 @@ export function SetupWizard({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      aria-label="Increase people"
+                      disabled={people >= 8}
                       className="h-8 w-8 p-0"
                       onClick={() => setScale({ people: Math.min(8, people + 1) })}
                     >
@@ -734,7 +847,7 @@ export function SetupWizard({
                             key={c.code}
                             type="button"
                             whileTap={{ scale: 0.94 }}
-                            onClick={() => setCountryFilter(c.code)}
+                            onClick={() => handleCountrySelect(c.code)}
                             className={cn(
                               "relative rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                               active
@@ -758,9 +871,9 @@ export function SetupWizard({
 
                   <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Sub-Region / Cuisine
+                      Sub-Region / Cuisine ({filteredRegions.length})
                     </label>
-                    <div className="space-y-2">
+                    <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                       {filteredRegions.map((r) => {
                         const active = selectedRegion?.id === r.id;
                         return (
@@ -769,33 +882,18 @@ export function SetupWizard({
                             type="button"
                             layout
                             whileTap={{ scale: 0.985 }}
-                            onClick={() => {
-                              setProfile({
-                                regionId: r.id,
-                                storeId: r.stores[0]?.id ?? "",
-                                pantryIngredientIds: [],
-                                excludedIngredientIds: [],
-                              });
-                              setScale({
-                                budgetMinorUnits:
-                                  r.currency_code === "INR"
-                                    ? 200_000
-                                    : r.currency_code === "EUR"
-                                      ? 11_000
-                                      : 12_000,
-                              });
-                            }}
+                            onClick={() => selectRegionAndDefaults(r)}
                             className={cn(
-                              "flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition-colors cursor-pointer",
+                              "flex w-full items-center justify-between rounded-xl border p-3 text-left transition-colors cursor-pointer",
                               active
                                 ? "border-primary bg-accent/60 shadow-xs"
                                 : "border-border bg-card hover:bg-secondary/50",
                             )}
                           >
-                            <div>
-                              <p className="text-sm font-semibold">{r.sub_region}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {r.country_code} · Currency {r.currency_code} ·{" "}
+                            <div className="min-w-0 pr-2">
+                              <p className="truncate text-sm font-semibold">{r.sub_region}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {r.country_code} · {r.currency_code} ·{" "}
                                 {r.display_unit_system === "us_customary" ? "oz / lb / cups" : "g / kg / ml"}
                               </p>
                             </div>
@@ -951,40 +1049,50 @@ export function SetupWizard({
               </motion.div>
 
               <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <label
+                  htmlFor="blacklist-search-input"
+                  className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                >
                   Never Suggest (Blacklist Ingredients)
                 </label>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
                   <Input
+                    id="blacklist-search-input"
                     value={blacklistQuery}
                     onChange={(e) => setBlacklistQuery(e.target.value)}
-                    placeholder="Search ingredient to exclude (e.g. Okra, Mushrooms)"
+                    placeholder="Exclude ingredient (e.g. Okra)"
                     className="pl-9"
                   />
                 </div>
-                {filteredBlacklistOptions.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-secondary/40 p-2">
-                    {filteredBlacklistOptions.map((item) => (
-                      <motion.button
-                        key={item.ingredient_id}
-                        type="button"
-                        whileTap={{ scale: 0.94 }}
-                        onClick={() => {
-                          setProfile({
-                            excludedIngredientIds: [
-                              ...profile.excludedIngredientIds,
-                              item.ingredient_id,
-                            ],
-                          });
-                          setBlacklistQuery("");
-                        }}
-                        className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary cursor-pointer"
-                      >
-                        + {item.canonical_name}
-                      </motion.button>
-                    ))}
-                  </div>
+                {blacklistQuery.trim().length > 0 && filteredBlacklistOptions.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No matching ingredients found for &ldquo;{blacklistQuery.trim()}&rdquo;.
+                  </p>
+                ) : (
+                  filteredBlacklistOptions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-secondary/40 p-2">
+                      {filteredBlacklistOptions.map((item) => (
+                        <motion.button
+                          key={item.ingredient_id}
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => {
+                            setProfile({
+                              excludedIngredientIds: [
+                                ...profile.excludedIngredientIds,
+                                item.ingredient_id,
+                              ],
+                            });
+                            setBlacklistQuery("");
+                          }}
+                          className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary cursor-pointer"
+                        >
+                          + {item.canonical_name}
+                        </motion.button>
+                      ))}
+                    </div>
+                  )
                 )}
                 {selectedBlacklistItems.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -1099,6 +1207,11 @@ export function SetupWizard({
                     );
                   })}
                 </div>
+                {!hasCookingGear && (
+                  <p className="text-xs font-medium text-destructive">
+                    Select at least one cooking appliance to continue.
+                  </p>
+                )}
               </motion.div>
 
               <Separator />
@@ -1141,11 +1254,14 @@ export function SetupWizard({
                     Cook Once, Eat Twice
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Doubles dinner portions for next day&apos;s lunch to cut cooking time &amp; waste.
+                    {hasFridge
+                      ? "Doubles dinner portions for next day's lunch to cut cooking time & waste."
+                      : "Requires a Refrigerator so overnight cooked leftovers stay food-safe."}
                   </p>
                 </div>
                 <Switch
-                  checked={profile.cookOnceEatTwice}
+                  disabled={!hasFridge}
+                  checked={hasFridge && profile.cookOnceEatTwice}
                   onCheckedChange={(checked) => setProfile({ cookOnceEatTwice: checked })}
                 />
               </motion.div>
@@ -1160,11 +1276,27 @@ export function SetupWizard({
               animate="visible"
               className="space-y-4"
             >
-              <motion.div variants={STAGGER_ITEM_VARIANTS} className="flex items-center justify-between">
+              <motion.div
+                variants={STAGGER_ITEM_VARIANTS}
+                className="flex items-center justify-between gap-2"
+              >
                 <p className="text-xs text-muted-foreground">
                   Owned staples are excluded from your grocery spend.
                 </p>
-                <Badge variant="accent">{profile.pantryIngredientIds.length} selected</Badge>
+                <Badge variant="accent" className="shrink-0 whitespace-nowrap">
+                  {profile.pantryIngredientIds.length} selected
+                </Badge>
+              </motion.div>
+
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="relative">
+                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  aria-label="Filter pantry staples"
+                  value={pantryQueryText}
+                  onChange={(e) => setPantryQueryText(e.target.value)}
+                  placeholder="Filter pantry staples (e.g. Rice, Oil)"
+                  className="h-10 pl-9 text-xs"
+                />
               </motion.div>
 
               {pantryQuery.isLoading ? (
@@ -1173,9 +1305,13 @@ export function SetupWizard({
                     <div key={n} className="shimmer-bar h-10 rounded-xl bg-muted" />
                   ))}
                 </div>
+              ) : filteredPantryStaples.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No pantry staples match &ldquo;{pantryQueryText.trim()}&rdquo;.
+                </p>
               ) : (
                 <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
-                  {(pantryQuery.data?.staples ?? []).map((st) => {
+                  {filteredPantryStaples.map((st) => {
                     const owned = profile.pantryIngredientIds.includes(st.ingredient_id);
                     return (
                       <motion.button
@@ -1184,13 +1320,13 @@ export function SetupWizard({
                         whileTap={{ scale: 0.96 }}
                         onClick={() => togglePantry(st.ingredient_id)}
                         className={cn(
-                          "flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer",
+                          "flex min-h-10 items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-medium leading-tight transition-colors cursor-pointer",
                           owned
                             ? "border-primary bg-accent text-accent-foreground shadow-xs"
                             : "border-border bg-card hover:bg-secondary/50",
                         )}
                       >
-                        <span className="truncate pr-1">{st.canonical_name}</span>
+                        <span className="line-clamp-2 pr-1">{st.canonical_name}</span>
                         <AnimatePresence>
                           {owned && (
                             <motion.span
@@ -1247,7 +1383,11 @@ export function SetupWizard({
                   trackEvent("wizard_step_completed", { step });
                   goToStep(step + 1);
                 }}
-                disabled={step === 2 && (!selectedRegion || !selectedStore)}
+                disabled={
+                  (step === 1 && !isBudgetValid) ||
+                  (step === 2 && (!selectedRegion || !selectedStore)) ||
+                  (step === 4 && !hasCookingGear)
+                }
                 className="flex-1"
               >
                 Next: {STEP_META[step].title}
@@ -1257,7 +1397,9 @@ export function SetupWizard({
               <Button
                 type="button"
                 onClick={handleFinishWizard}
-                disabled={isGenerating || !selectedRegion || !selectedStore}
+                disabled={
+                  isGenerating || !isBudgetValid || !selectedRegion || !selectedStore || !hasCookingGear
+                }
                 className="flex-1"
               >
                 {isGenerating ? "Solving Plan..." : "Generate My Plan"}

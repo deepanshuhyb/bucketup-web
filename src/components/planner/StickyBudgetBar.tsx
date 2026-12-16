@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Utensils,
+  X,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
@@ -41,11 +42,10 @@ interface StickyBudgetBarProps {
   plan: PlanResponse;
   priceOverrides: Record<string, number>;
   people: number;
-  days: number;
-  mealsPerDay: number;
   isShuffling?: boolean;
   onEditSetup: () => void;
   onRunItBack?: () => void;
+  onClearOverrides?: () => void;
   onApplyMinBudget: (minBudget: number) => void;
   onApplyRecoveryAction: (action: "veg" | "prep35" | "batch") => void;
 }
@@ -54,11 +54,10 @@ export function StickyBudgetBar({
   plan,
   priceOverrides,
   people,
-  days,
-  mealsPerDay,
   isShuffling,
   onEditSetup,
   onRunItBack,
+  onClearOverrides,
   onApplyMinBudget,
   onApplyRecoveryAction,
 }: StickyBudgetBarProps) {
@@ -78,9 +77,13 @@ export function StickyBudgetBar({
   const budget = plan.scoreboard.budget_minor_units;
   const pct = budget > 0 ? Math.min(100, Math.round((liveTotal / budget) * 100)) : 100;
   const isWithinBudget = liveTotal <= budget;
-  const totalServings = Math.max(1, people * days * mealsPerDay);
+  const scheduledMealsCount = plan.days.reduce((sum, d) => sum + d.meals.length, 0);
+  const totalServings = Math.max(1, scheduledMealsCount * Math.max(1, people));
   const liveCostPerMeal = Math.round(liveTotal / totalServings);
   const hasOverrides = Object.keys(priceOverrides).length > 0;
+  const isRollingSubsequentWeek = Boolean(
+    plan.rolling_summary && plan.rolling_summary.active_week_number > 1,
+  );
 
   return (
     <>
@@ -88,31 +91,27 @@ export function StickyBudgetBar({
         <div className="mx-auto flex max-w-2xl flex-col gap-2.5 px-4 py-3">
           {/* Top Brand + Budget Row */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs sm:h-9 sm:w-9">
                 <Utensils className="h-4 w-4" />
               </div>
-              <div>
-                <div className="flex items-baseline gap-1.5">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1 whitespace-nowrap">
                   <motion.span
                     key={liveTotal}
                     initial={{ scale: 1.08, color: "var(--primary)" }}
                     animate={{ scale: 1, color: "var(--foreground)" }}
                     transition={{ duration: 0.25 }}
-                    className="text-lg font-extrabold tracking-tight"
+                    className="text-base font-extrabold tracking-tight sm:text-lg"
                   >
                     {formatMinorUnits(liveTotal, currency)}
                   </motion.span>
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="text-[11px] font-medium text-muted-foreground sm:text-xs">
                     / {formatMinorUnits(budget, currency)}
+                    {isRollingSubsequentWeek ? " wk" : ""}
                   </span>
-                  {hasOverrides && (
-                    <Badge variant="outline" className="text-[10px]">
-                      Edited
-                    </Badge>
-                  )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {isWithinBudget ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
                       <CheckCircle2 className="h-3 w-3" /> On Budget
@@ -127,11 +126,26 @@ export function StickyBudgetBar({
                       +{formatMinorUnits(liveTotal - budget, currency)} Over
                     </button>
                   )}
+                  {hasOverrides && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full border border-border bg-card px-1.5 py-0 text-[10px] font-semibold text-foreground">
+                      Edited
+                      {onClearOverrides && (
+                        <button
+                          type="button"
+                          aria-label="Reset edited prices"
+                          onClick={onClearOverrides}
+                          className="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
               <ThemeToggle />
               {onRunItBack && (
                 <Button
@@ -141,7 +155,7 @@ export function StickyBudgetBar({
                   disabled={isShuffling}
                   onClick={onRunItBack}
                   title="Repeat week with 30% dish shuffle"
-                  className="h-8 gap-1 rounded-xl px-2.5 text-xs"
+                  className="h-8 gap-1 rounded-xl px-2 text-xs sm:px-2.5"
                 >
                   <Repeat className={cn("h-3.5 w-3.5", isShuffling && "animate-spin")} />
                   <span className="hidden sm:inline">Shuffle</span>
@@ -152,7 +166,7 @@ export function StickyBudgetBar({
                 variant="outline"
                 size="sm"
                 onClick={onEditSetup}
-                className="h-8 gap-1 rounded-xl px-2.5 text-xs"
+                className="h-8 gap-1 rounded-xl px-2 text-xs sm:px-2.5"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Edit
@@ -190,9 +204,10 @@ export function StickyBudgetBar({
               <button
                 type="button"
                 onClick={() => setRealityOpen(true)}
-                className="ml-auto font-semibold text-amber-700 underline underline-offset-2 cursor-pointer dark:text-amber-300"
+                className="ml-auto inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 cursor-pointer hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200"
               >
-                Fix Budget
+                <AlertTriangle className="h-3 w-3" />
+                Budget Reality Check
               </button>
             )}
           </div>
@@ -279,7 +294,7 @@ export function StickyBudgetBar({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold">{sug.title}</p>
-                    <Badge variant="accent">
+                    <Badge variant="accent" className="shrink-0 whitespace-nowrap">
                       Save ~{formatMinorUnits(sug.estimated_savings_minor_units, currency)}
                     </Badge>
                   </div>

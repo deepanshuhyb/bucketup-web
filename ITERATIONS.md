@@ -4,8 +4,8 @@
 - **Stack:** Next.js (App Router), Tailwind CSS, Zustand, TanStack Query, PWA
 - **Companion Repo:** https://github.com/deepanshuhyb/bucketup-backend
 - **Current Milestone:** M5
-- **Latest Iteration:** IT-008
-- **Last Updated:** 2026-12-17 01:07
+- **Latest Iteration:** IT-009
+- **Last Updated:** 2026-12-17 01:41
 
 ---
 
@@ -38,6 +38,12 @@
 ## Iteration Log
 
 <!-- ITERATION_LOG_START -->
+### [IT-009] 2026-12-17 01:41 · `major` · `M5` — Fix 18+ UI, validation, mobile layout, US pack unit, and persistence bugs
+- **Summary:** Added Step 1 positive budget validation, Step 2 country auto-selection & compact 2-column region list, Step 3 empty search feedback, Step 4 30m default + 0-appliance/no-fridge guards, Step 5 pantry search & non-wrapping badges, Start Fresh reset, US imperial pack-label conversion (formatPackLabel), Price Edit validation, Trip 2 badge/text stack fix, StickyBudgetBar mobile wrap fix + Budget Reality Check callout, and Week 2+ cost/meal math fix.
+- **Files:** `src/store/usePlannerStore.ts`, `src/lib/motion.ts`, `src/lib/units.ts`, `src/app/page.tsx`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/CookModeModal.tsx`, `tests/e2e/planner.spec.ts`
+- **Cross-Repo Impact:** Paired with bucketup-backend solver fixes for rolling Week 2+ day offsets, batch swaps, and no-fridge safety.
+- **Verification:** pnpm typecheck (0 errors); pnpm build (succeeded); pnpm test:e2e (1 passed in 8.0s); live browser regression checks across Wizard Steps 1-5, 30d Week 2 refresh, US imperial Grocery List & Budget Reality Check
+
 ### [IT-008] 2026-12-17 01:07 · `major` · `M5` — Add Dark/Light theme toggle and per-step food-app motion overhaul
 - **Summary:** Implemented a persistent Espresso-Sage Dark/Light theme system with ThemeToggle and zero-flash layout script, directional and staggered Framer Motion choreography across all 5 SetupWizard steps, sliding layoutId segmented workspace tabs, collapsible aisle cards with basket progress, slot-tinted MealPlan cards, and CookMode step progress.
 - **Files:** `src/app/globals.css`, `src/app/layout.tsx`, `src/app/providers.tsx`, `src/app/page.tsx`, `src/store/usePlannerStore.ts`, `src/lib/motion.ts`, `src/components/ThemeToggle.tsx`, `src/components/ui/badge.tsx`, `src/components/ui/dialog.tsx`, `src/components/ui/switch.tsx`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`, `src/components/planner/CookModeModal.tsx`, `tests/e2e/planner.spec.ts`

@@ -44,18 +44,18 @@ export const STAGGER_GRID_VARIANTS: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.035,
-      delayChildren: 0.02,
+      staggerChildren: 0.014,
+      delayChildren: 0,
     },
   },
 };
 
 export const STAGGER_ITEM_VARIANTS: Variants = {
-  hidden: { opacity: 0, y: 8, scale: 0.97 },
+  hidden: { opacity: 0, y: 5, scale: 0.99 },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: SPRING_GENTLE,
+    transition: { duration: 0.14, ease: [0.22, 1, 0.36, 1] },
   },
 };

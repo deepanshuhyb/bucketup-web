@@ -240,7 +240,7 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
           </header>
 
           {/* Scrollable Body */}
-          <div className="mx-auto flex-1 w-full max-w-2xl space-y-6 overflow-y-auto px-4 py-5 pb-20">
+          <div className="mx-auto flex-1 w-full max-w-2xl space-y-6 overflow-y-auto px-4 py-5 pb-28">
             {/* Scaled Prep Checklist */}
             <section className="rounded-2xl border border-border bg-card p-4 shadow-xs">
               <div className="flex items-center justify-between">

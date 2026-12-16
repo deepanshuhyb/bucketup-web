@@ -53,9 +53,11 @@ interface PlannerStoreState {
   setPriceOverride: (storePackId: string, priceMinorUnits: number) => void;
   clearPriceOverrides: () => void;
   toggleLockedMeal: (mealKey: string) => void;
+  clearLockedMeals: () => void;
   setHasCompletedSetup: (done: boolean) => void;
   setCarryoverInventory: (items: CarryoverItemDto[]) => void;
   resetCheckedItems: () => void;
+  resetAll: () => void;
 }
 
 const idbStorage: StateStorage = {
@@ -88,7 +90,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
         excludedIngredientIds: [],
         appliances: ["fridge", "freezer", "gas_stove", "pressure_cooker"],
         pantryIngredientIds: [],
-        maxPrepTimeMins: 35,
+        maxPrepTimeMins: 30,
         cookOnceEatTwice: true,
       },
       budgetMinorUnits: 200_000,
@@ -126,6 +128,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
           },
         })),
       clearPriceOverrides: () => setState({ priceOverrides: {} }),
+      clearLockedMeals: () => setState({ lockedMealKeys: [] }),
       toggleLockedMeal: (mealKey) =>
         setState((s) => {
           const exists = s.lockedMealKeys.includes(mealKey);
@@ -138,6 +141,15 @@ export const usePlannerStore = create<PlannerStoreState>()(
       setHasCompletedSetup: (done) => setState({ hasCompletedSetup: done }),
       setCarryoverInventory: (items) => setState({ carryoverInventory: items }),
       resetCheckedItems: () => setState({ checkedItems: {} }),
+      resetAll: () =>
+        setState({
+          activePlan: null,
+          checkedItems: {},
+          priceOverrides: {},
+          lockedMealKeys: [],
+          hasCompletedSetup: false,
+          carryoverInventory: [],
+        }),
     }),
     {
       name: "bucketup-planner-v1",

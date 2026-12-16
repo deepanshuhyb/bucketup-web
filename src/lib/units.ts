@@ -39,3 +39,27 @@ export function formatQuantity(
 
   return `${quantityBase} ${baseUnit}`;
 }
+
+export function formatPackLabel(
+  packLabel: string,
+  packQuantityBase: number,
+  baseUnit: BaseUnit,
+  unitSystem: DisplayUnitSystem,
+): string {
+  if (unitSystem !== "us_customary" || baseUnit === "count" || packQuantityBase <= 0) {
+    return packLabel;
+  }
+
+  let usSize = "";
+  if (baseUnit === "g") {
+    const oz = packQuantityBase / 28.3495;
+    usSize = oz >= 16 ? `${(oz / 16).toFixed(1)} lb` : `${oz.toFixed(1)} oz`;
+  } else if (baseUnit === "ml") {
+    const flOz = packQuantityBase / 29.5735;
+    usSize = flOz >= 32 ? `${(flOz / 32).toFixed(1)} qt` : `${Math.round(flOz)} fl oz`;
+  }
+
+  if (!usSize) return packLabel;
+  const replaced = packLabel.replace(/^\d+(?:\.\d+)?\s*(?:kg|g|ml|l)\b/i, usSize);
+  return replaced === packLabel ? `${packLabel} (${usSize})` : replaced;
+}

@@ -47,8 +47,11 @@ export default function HomePage() {
     setActivePlan,
     toggleCheckedItem,
     setPriceOverride,
+    clearPriceOverrides,
     toggleLockedMeal,
+    clearLockedMeals,
     resetCheckedItems,
+    resetAll,
   } = usePlannerStore();
 
   const [showWizard, setShowWizard] = useState(false);
@@ -107,8 +110,16 @@ export default function HomePage() {
   };
 
   const handleGenerate = async (overrideReq?: Partial<GeneratePlanRequest>) => {
+    // Clear stale price edits if generating a brand-new plan via SetupWizard (not inline Budget Fix)
+    const isFreshPlan = !overrideReq;
+    if (isFreshPlan) {
+      clearPriceOverrides();
+    }
     const req = buildRequest(overrideReq);
     if (!req) return;
+    if (isFreshPlan) {
+      req.price_overrides = [];
+    }
     const plan = await generateMutation.mutateAsync(req);
     trackEvent("plan_generated", {
       days: req.days,
@@ -123,6 +134,7 @@ export default function HomePage() {
       });
     }
     setExcludedBySlot({});
+    clearLockedMeals();
     resetCheckedItems();
     setActivePlan(plan);
     setShowWizard(false);
@@ -250,12 +262,12 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {activePlan && (
               <button
                 type="button"
                 onClick={() => setShowWizard(false)}
-                className="text-xs font-semibold text-primary underline-offset-4 hover:underline cursor-pointer"
+                className="whitespace-nowrap text-xs font-semibold text-primary underline-offset-4 hover:underline cursor-pointer"
               >
                 Back to Plan
               </button>
@@ -277,6 +289,11 @@ export default function HomePage() {
             hasPreviousPlan={Boolean(activePlan)}
             onGenerate={() => void handleGenerate()}
             onRunItBack={() => void handleRunItBack()}
+            onResetAll={() => {
+              resetAll();
+              setExcludedBySlot({});
+              setShowWizard(true);
+            }}
           />
         </main>
       ) : (
@@ -285,11 +302,10 @@ export default function HomePage() {
             plan={activePlan}
             priceOverrides={priceOverrides}
             people={people}
-            days={days}
-            mealsPerDay={mealsPerDay}
             isShuffling={runItBackMutation.isPending}
             onEditSetup={() => setShowWizard(true)}
             onRunItBack={() => void handleRunItBack()}
+            onClearOverrides={clearPriceOverrides}
             onApplyMinBudget={(b) => void handleApplyMinBudget(b)}
             onApplyRecoveryAction={(a) => void handleApplyRecoveryAction(a)}
           />
