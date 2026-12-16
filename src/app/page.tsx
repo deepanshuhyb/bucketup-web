@@ -98,6 +98,7 @@ export default function HomePage() {
       price_overrides: buildOverridesArray(),
       locked_meals: [],
       carryover_inventory: carryoverInventory,
+      plan_month: new Date().getMonth() + 1,
       ...overrides,
     };
   };

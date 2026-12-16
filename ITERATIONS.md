@@ -3,9 +3,9 @@
 - **Role:** frontend
 - **Stack:** Next.js (App Router), Tailwind CSS, Zustand, TanStack Query, PWA
 - **Companion Repo:** https://github.com/deepanshuhyb/bucketup-backend
-- **Current Milestone:** M4
-- **Latest Iteration:** IT-006
-- **Last Updated:** 2026-12-17 00:53
+- **Current Milestone:** M5
+- **Latest Iteration:** IT-007
+- **Last Updated:** 2026-12-17 00:57
 
 ---
 
@@ -14,8 +14,8 @@
 ### Architecture & Key Modules
 <!-- SNAPSHOT_ARCHITECTURE_START -->
 - Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + shadcn/ui + Framer Motion + Plus Jakarta Sans & Fraunces culinary typography
-- Food-forward warm sage/cream/terracotta design system with animated progress meters, color-coded aisle pills, and slot-tinted meal cards
-- M4 Retention & Cook features: `CookModeModal` (Screen Wake Lock + scaled prep checklist + inline step timers), Clear My Fridge carryover picker, Run It Back 30% shuffle, and Rolling Week 2+ refresh banner
+- Food-forward warm sage/cream/terracotta design system with seasonal `In Season` badges, grouped IN/US/EU region selector, and EUR/USD/INR presets
+- M4/M5 Retention & Native Mobile: `CookModeModal` (native/web Screen Wake Lock), Clear My Fridge, Run It Back, Rolling Week refresh, and Capacitor 8 `ios/` & `android/` packaging (`src/lib/nativeBridge.ts`)
 <!-- SNAPSHOT_ARCHITECTURE_END -->
 
 ### Active Contracts, Schemas & Endpoints
@@ -28,6 +28,7 @@
 - `pnpm dev` — start Next.js dev server on port 3000
 - `pnpm typecheck` — TypeScript strict check
 - `pnpm build` — production Next.js PWA build
+- `pnpm build:mobile` — static Capacitor export (`CAPACITOR_BUILD=1`) + `npx cap sync`
 - `pnpm test:e2e` — run Playwright mobile E2E suite
 <!-- SNAPSHOT_MODULES_END -->
 
@@ -36,6 +37,12 @@
 ## Iteration Log
 
 <!-- ITERATION_LOG_START -->
+### [IT-007] 2026-12-17 00:57 · `major` · `M5` — Add seasonal UI badges, IN/US/EU EUR support, and Capacitor iOS/Android native apps
+- **Summary:** Grouped setup regions into India, United States, and European Union with EUR budget presets, added In Season emerald badges across GroceryChecklist and MealPlanView passing plan_month, and packaged Capacitor 8 ios/ and android/ projects with static export config and native KeepAwake/Share bridges.
+- **Files:** `capacitor.config.ts`, `next.config.ts`, `package.json`, `pnpm-lock.yaml`, `src/app/manifest.ts`, `src/app/page.tsx`, `src/lib/nativeBridge.ts`, `src/components/planner/CookModeModal.tsx`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`, `ios/`, `android/`
+- **Cross-Repo Impact:** Consumes updated ts-rs bindings (GeneratePlanRequest.plan_month, TripGroceryItemDto.is_in_season, PlannedMealDto.is_seasonal_highlight) and 9 regions from bucketup-backend.
+- **Verification:** pnpm typecheck (0 errors); pnpm build (succeeded); pnpm test:e2e (1 passed in 6.0s); CAPACITOR_BUILD=1 npx next build && npx cap sync (exit 0); ios_privacy_manifest_check.py (CLEAN); android_release_check.py (CLEAN, targetSdk 37, minSdk 26)
+
 ### [IT-006] 2026-12-17 00:53 · `major` · `M4` — Redesign animated food-app UI and ship M4 Cook Mode, Clear My Fridge, Run It Back & Rolling Weeks
 - **Summary:** Overhauled UI with warm culinary typography (Fraunces + Plus Jakarta Sans), Framer Motion transitions, color-coded aisle cards, and slot-tinted meal cards; added Hands-Free Cook Mode (Wake Lock + inline timers), Clear My Fridge carryover picker, Run It Back 30% shuffle, and Rolling Week refresh.
 - **Files:** `package.json`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/lib/api.ts`, `src/hooks/usePlannerApi.ts`, `src/store/usePlannerStore.ts`, `src/components/planner/CookModeModal.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`, `src/components/planner/SetupWizard.tsx`, `tests/e2e/planner.spec.ts`

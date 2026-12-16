@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BucketUp</string>
+    <string name="title_activity_main">BucketUp</string>
+    <string name="package_name">app.bucketup.planner</string>
+    <string name="custom_url_scheme">app.bucketup.planner</string>
+</resources>

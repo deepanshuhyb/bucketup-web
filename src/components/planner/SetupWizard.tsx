@@ -125,18 +125,24 @@ export function SetupWizard({
   const pantryQuery = usePantryStaples(selectedRegion?.id ?? "");
   const allIngredientsQuery = useRegionalIngredients(selectedRegion?.id ?? "");
 
-  const countries = useMemo(
-    () => Array.from(new Set(regions.map((r) => r.country_code))),
-    [regions],
-  );
+  const countries = useMemo(() => {
+    const raw = new Set(regions.map((r) => r.country_code));
+    const groups: { code: string; label: string }[] = [];
+    if (raw.has("IN")) groups.push({ code: "IN", label: "India" });
+    if (raw.has("US")) groups.push({ code: "US", label: "United States" });
+    if (["DE", "FR", "IT"].some((c) => raw.has(c))) {
+      groups.push({ code: "EU", label: "European Union" });
+    }
+    return groups;
+  }, [regions]);
 
-  const filteredRegions = useMemo(
-    () =>
-      countryFilter === "ALL"
-        ? regions
-        : regions.filter((r) => r.country_code === countryFilter),
-    [regions, countryFilter],
-  );
+  const filteredRegions = useMemo(() => {
+    if (countryFilter === "ALL") return regions;
+    if (countryFilter === "EU") {
+      return regions.filter((r) => ["DE", "FR", "IT"].includes(r.country_code));
+    }
+    return regions.filter((r) => r.country_code === countryFilter);
+  }, [regions, countryFilter]);
 
   const filteredBlacklistOptions = useMemo(() => {
     const q = blacklistQuery.trim().toLowerCase();
@@ -187,7 +193,9 @@ export function SetupWizard({
   const budgetPresets =
     currency === "INR"
       ? [150_000, 200_000, 350_000, 600_000]
-      : [5_000, 8_000, 12_000, 20_000];
+      : currency === "EUR"
+        ? [4_500, 7_500, 11_000, 18_000]
+        : [5_000, 8_000, 12_000, 20_000];
 
   const toggleAllergy = (val: string) => {
     const exists = profile.allergies.includes(val);
@@ -606,17 +614,17 @@ export function SetupWizard({
                       </button>
                       {countries.map((c) => (
                         <button
-                          key={c}
+                          key={c.code}
                           type="button"
-                          onClick={() => setCountryFilter(c)}
+                          onClick={() => setCountryFilter(c.code)}
                           className={cn(
                             "rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
-                            countryFilter === c
+                            countryFilter === c.code
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-secondary/70",
                           )}
                         >
-                          {c === "IN" ? "India (IN)" : c === "US" ? "United States (US)" : c}
+                          {c.label}
                         </button>
                       ))}
                     </div>
@@ -641,7 +649,12 @@ export function SetupWizard({
                                 excludedIngredientIds: [],
                               });
                               setScale({
-                                budgetMinorUnits: r.currency_code === "INR" ? 200_000 : 12_000,
+                                budgetMinorUnits:
+                                  r.currency_code === "INR"
+                                    ? 200_000
+                                    : r.currency_code === "EUR"
+                                      ? 11_000
+                                      : 12_000,
                               });
                             }}
                             className={cn(

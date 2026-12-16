@@ -131,6 +131,9 @@ export function MealPlanView({
                           <Clock className="h-3 w-3" /> {meal.prep_time_mins}m
                         </span>
 
+                        {meal.is_seasonal_highlight && (
+                          <Badge variant="accent">In Season</Badge>
+                        )}
                         {meal.is_batch_cooked && (
                           <Badge variant="accent">
                             <Flame className="h-3 w-3" /> Batch 2× → Day {day.day + 1} Lunch

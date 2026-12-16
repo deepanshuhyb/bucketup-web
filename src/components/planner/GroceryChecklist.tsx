@@ -423,6 +423,12 @@ export function GroceryChecklist({
                               </div>
                             )}
 
+                            {item.is_in_season && (
+                              <Badge variant="accent" className="rounded-lg font-medium">
+                                <Leaf className="h-3 w-3" /> In Season
+                              </Badge>
+                            )}
+
                             {item.storage_tip && (
                               <Badge variant="warning" className="rounded-lg font-medium">
                                 <Snowflake className="h-3 w-3" />

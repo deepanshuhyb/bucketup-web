@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { keepScreenAwake } from "@/lib/nativeBridge";
 import { formatQuantity } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import type { DisplayUnitSystem, PlannedMealDto } from "@/types/generated";
@@ -89,6 +90,10 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
     let cancelled = false;
 
     const acquire = async () => {
+      if (await keepScreenAwake(true)) {
+        if (!cancelled) setWakeLockActive(true);
+        return;
+      }
       if (!("wakeLock" in navigator)) {
         setWakeSupported(false);
         return;
@@ -121,6 +126,7 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", handleVisibility);
+      void keepScreenAwake(false);
       if (wakeSentinelRef.current) {
         void wakeSentinelRef.current.release();
         wakeSentinelRef.current = null;
