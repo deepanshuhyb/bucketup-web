@@ -1,9 +1,10 @@
 import type {
   ApiErrorBody,
+  GeneratePlanRequest,
   PantryStaplesResponse,
   PlanResponse,
+  RegionalIngredientsResponse,
   RegionsResponse,
-  GeneratePlanRequest,
   SwapPlanRequest,
 } from "@/types/generated";
 
@@ -52,6 +53,10 @@ export const apiClient = {
   getPantryStaples: (regionId: string) =>
     requestJson<PantryStaplesResponse>(
       `/api/v1/pantry-staples?region_id=${encodeURIComponent(regionId)}`,
+    ),
+  getRegionalIngredients: (regionId: string) =>
+    requestJson<RegionalIngredientsResponse>(
+      `/api/v1/ingredients?region_id=${encodeURIComponent(regionId)}`,
     ),
   generatePlan: (payload: GeneratePlanRequest) =>
     requestJson<PlanResponse>("/api/v1/plan/generate", {

@@ -34,6 +34,7 @@ interface PlannerStoreState {
   checkedItems: Record<string, boolean>;
   priceOverrides: Record<string, number>;
   lockedMealKeys: string[];
+  hasCompletedSetup: boolean;
   setProfile: (partial: Partial<MyKitchenProfile>) => void;
   setScale: (partial: {
     budgetMinorUnits?: number;
@@ -46,6 +47,8 @@ interface PlannerStoreState {
   setPriceOverride: (storePackId: string, priceMinorUnits: number) => void;
   clearPriceOverrides: () => void;
   toggleLockedMeal: (mealKey: string) => void;
+  setHasCompletedSetup: (done: boolean) => void;
+  resetCheckedItems: () => void;
 }
 
 const idbStorage: StateStorage = {
@@ -88,6 +91,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
       checkedItems: {},
       priceOverrides: {},
       lockedMealKeys: [],
+      hasCompletedSetup: false,
       setProfile: (partial) =>
         setState((s) => ({
           profile: { ...s.profile, ...partial },
@@ -121,6 +125,8 @@ export const usePlannerStore = create<PlannerStoreState>()(
               : [...s.lockedMealKeys, mealKey],
           };
         }),
+      setHasCompletedSetup: (done) => setState({ hasCompletedSetup: done }),
+      resetCheckedItems: () => setState({ checkedItems: {} }),
     }),
     {
       name: "bucketup-planner-v1",

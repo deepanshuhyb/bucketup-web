@@ -19,6 +19,14 @@ export function usePantryStaples(regionId: string) {
   });
 }
 
+export function useRegionalIngredients(regionId: string) {
+  return useQuery({
+    queryKey: ["regional-ingredients", regionId],
+    queryFn: () => apiClient.getRegionalIngredients(regionId),
+    enabled: Boolean(regionId),
+  });
+}
+
 export function useGeneratePlan() {
   return useMutation({
     mutationFn: (payload: GeneratePlanRequest) => apiClient.generatePlan(payload),

@@ -3,9 +3,9 @@
 - **Role:** frontend
 - **Stack:** Next.js (App Router), Tailwind CSS, Zustand, TanStack Query, PWA
 - **Companion Repo:** https://github.com/deepanshuhyb/bucketup-backend
-- **Current Milestone:** M1
-- **Latest Iteration:** IT-003
-- **Last Updated:** 2026-12-17 00:35
+- **Current Milestone:** M2
+- **Latest Iteration:** IT-004
+- **Last Updated:** 2026-12-17 00:42
 
 ---
 
@@ -13,11 +13,9 @@
 
 ### Architecture & Key Modules
 <!-- SNAPSHOT_ARCHITECTURE_START -->
-- Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + TanStack Query + Zustand + IndexedDB (`idb-keyval`)
-- Domain formatters: `src/lib/currency.ts` (minor-unit currency) & `src/lib/units.ts` (metric/US customary)
-- Persistent client store: `src/store/usePlannerStore.ts` (schemaVersion 1)
-- Typed API hooks: `src/hooks/usePlannerApi.ts`
-- Live M1 Solver Preview workbench in `src/app/page.tsx`
+- Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + shadcn/ui (Radix Primitives + CVA) + TanStack Query + Zustand + IndexedDB
+- UI components: `src/components/ui/` (`button`, `card`, `badge`, `input`, `switch`, `checkbox`, `progress`, `tabs`, `dialog`, `separator`)
+- Planner screens: `SetupWizard` (5-step + My Kitchen quick mode), `StickyBudgetBar` (+ Budget Reality Check dialog), `GroceryChecklist` (multi-trip, aisle-grouped, inline price override), `MealPlanView` (spoilage-first, lock/swap, scaled recipe reader)
 <!-- SNAPSHOT_ARCHITECTURE_END -->
 
 ### Active Contracts, Schemas & Endpoints
@@ -37,6 +35,12 @@
 ## Iteration Log
 
 <!-- ITERATION_LOG_START -->
+### [IT-004] 2026-12-17 00:42 · `major` · `M2` — Build Zero-Signup Mobile-First Web MVP with shadcn/ui
+- **Summary:** Replaced M1 prototype UI with a production-grade shadcn/ui mobile-first interface: 5-step Setup Wizard + Saved My Kitchen quick mode, Sticky Live Budget Bar + Budget Reality Check dialog, multi-trip aisle-grouped Grocery Checklist with inline price overrides, and Meal Plan with Lock, 1-Tap Swap, and Scaled Recipe Reader.
+- **Files:** `components.json`, `package.json`, `src/app/globals.css`, `src/app/page.tsx`, `src/lib/utils.ts`, `src/lib/api.ts`, `src/hooks/usePlannerApi.ts`, `src/store/usePlannerStore.ts`, `src/components/ui/*`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`
+- **Cross-Repo Impact:** Wired to bucketup-backend GET /api/v1/ingredients and passes client price_overrides on generate/swap.
+- **Verification:** pnpm typecheck (0 errors), pnpm build (succeeded), design-qa finish_lint.py (0 blockers, 0 high), mobile browser E2E at 390x844 (0 overflow, 0 console errors)
+
 ### [IT-003] 2026-12-17 00:35 · `major` · `M1` — Add currency/unit formatters, IndexedDB Zustand store, TanStack Query hooks, and live M1 preview
 - **Summary:** Implemented minor-unit currency formatting, metric/US customary unit conversion, versioned IndexedDB Zustand store, TanStack Query API hooks, and an interactive M1 solver workbench on /.
 - **Files:** `src/lib/currency.ts`, `src/lib/units.ts`, `src/store/usePlannerStore.ts`, `src/hooks/usePlannerApi.ts`, `src/app/page.tsx`
