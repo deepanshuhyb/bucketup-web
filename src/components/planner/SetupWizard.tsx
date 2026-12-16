@@ -24,6 +24,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { usePantryStaples, useRegionalIngredients } from "@/hooks/usePlannerApi";
+import { trackEvent } from "@/lib/analytics";
 import { formatMinorUnits, majorToMinorUnits, minorToMajorUnits } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { usePlannerStore } from "@/store/usePlannerStore";
@@ -906,7 +907,10 @@ export function SetupWizard({
             {step < 5 ? (
               <Button
                 type="button"
-                onClick={() => setStep((s) => s + 1)}
+                onClick={() => {
+                  trackEvent("wizard_step_completed", { step });
+                  setStep((s) => s + 1);
+                }}
                 disabled={step === 2 && (!selectedRegion || !selectedStore)}
                 className="flex-1"
               >

@@ -3,9 +3,9 @@
 - **Role:** frontend
 - **Stack:** Next.js (App Router), Tailwind CSS, Zustand, TanStack Query, PWA
 - **Companion Repo:** https://github.com/deepanshuhyb/bucketup-backend
-- **Current Milestone:** M2
-- **Latest Iteration:** IT-004
-- **Last Updated:** 2026-12-17 00:42
+- **Current Milestone:** M3
+- **Latest Iteration:** IT-005
+- **Last Updated:** 2026-12-17 00:46
 
 ---
 
@@ -28,6 +28,7 @@
 - `pnpm dev` — start Next.js dev server on port 3000
 - `pnpm typecheck` — TypeScript strict check
 - `pnpm build` — production Next.js PWA build
+- `pnpm test:e2e` — run Playwright mobile E2E suite
 <!-- SNAPSHOT_MODULES_END -->
 
 ---
@@ -35,6 +36,12 @@
 ## Iteration Log
 
 <!-- ITERATION_LOG_START -->
+### [IT-005] 2026-12-17 00:46 · `major` · `M3` — Add WhatsApp export, offline PWA Service Worker, PostHog funnel, Vercel config, and Playwright E2E
+- **Summary:** Implemented WhatsApp markdown trip export (Copy & Share), 192/512 PNG PWA icons + Service Worker (public/sw.js), zero-PII PostHog funnel events, vercel.json PWA headers, and Playwright mobile E2E tests.
+- **Files:** `public/sw.js`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `src/app/manifest.ts`, `src/app/layout.tsx`, `src/components/ServiceWorkerRegistrar.tsx`, `src/lib/exportWhatsapp.ts`, `src/lib/analytics.ts`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/SetupWizard.tsx`, `src/app/page.tsx`, `vercel.json`, `playwright.config.ts`, `tests/e2e/planner.spec.ts`, `package.json`, `.env.example`, `.gitignore`
+- **Cross-Repo Impact:** Tested end-to-end against live bucketup-backend (:8080).
+- **Verification:** pnpm typecheck (0 errors), pnpm build (succeeded), pnpm test:e2e (1 passed in 2.6s)
+
 ### [IT-004] 2026-12-17 00:42 · `major` · `M2` — Build Zero-Signup Mobile-First Web MVP with shadcn/ui
 - **Summary:** Replaced M1 prototype UI with a production-grade shadcn/ui mobile-first interface: 5-step Setup Wizard + Saved My Kitchen quick mode, Sticky Live Budget Bar + Budget Reality Check dialog, multi-trip aisle-grouped Grocery Checklist with inline price overrides, and Meal Plan with Lock, 1-Tap Swap, and Scaled Recipe Reader.
 - **Files:** `components.json`, `package.json`, `src/app/globals.css`, `src/app/page.tsx`, `src/lib/utils.ts`, `src/lib/api.ts`, `src/hooks/usePlannerApi.ts`, `src/store/usePlannerStore.ts`, `src/components/ui/*`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`

@@ -8,6 +8,7 @@ import { SetupWizard } from "@/components/planner/SetupWizard";
 import { StickyBudgetBar } from "@/components/planner/StickyBudgetBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGeneratePlan, useRegions, useSwapPlan } from "@/hooks/usePlannerApi";
+import { trackEvent } from "@/lib/analytics";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import type { GeneratePlanRequest, MealSlot, PriceOverrideDto } from "@/types/generated";
 
@@ -91,6 +92,18 @@ export default function HomePage() {
     const req = buildRequest(overrideReq);
     if (!req) return;
     const plan = await generateMutation.mutateAsync(req);
+    trackEvent("plan_generated", {
+      days: req.days,
+      people: req.people,
+      diet: req.diet_type,
+      trips: plan.trips.length,
+      feasible: plan.budget_reality_check.is_feasible,
+    });
+    if (!plan.budget_reality_check.is_feasible) {
+      trackEvent("budget_reality_check_shown", {
+        delta_minor_units: plan.budget_reality_check.delta_needed_minor_units,
+      });
+    }
     setExcludedBySlot({});
     resetCheckedItems();
     setActivePlan(plan);
@@ -129,6 +142,7 @@ export default function HomePage() {
       excluded_recipe_ids: nextExcluded,
       price_overrides: buildOverridesArray(),
     });
+    trackEvent("meal_swapped", { day, meal_slot: mealSlot });
     setActivePlan(updated);
   };
 

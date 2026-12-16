@@ -2,9 +2,12 @@
 
 import { useMemo, useState } from "react";
 import {
+  Check,
+  Copy,
   ExternalLink,
   PackageCheck,
   Pencil,
+  Share2,
   Snowflake,
   ShoppingBasket,
 } from "lucide-react";
@@ -21,7 +24,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { computeLiveItemTotal } from "@/components/planner/StickyBudgetBar";
+import { trackEvent } from "@/lib/analytics";
 import { formatMinorUnits, majorToMinorUnits, minorToMajorUnits } from "@/lib/currency";
+import { formatTripForWhatsApp } from "@/lib/exportWhatsapp";
 import { formatQuantity } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import type {
@@ -66,6 +71,7 @@ export function GroceryChecklist({
   );
   const [editingItem, setEditingItem] = useState<TripGroceryItemDto | null>(null);
   const [editPackPrices, setEditPackPrices] = useState<Record<string, string>>({});
+  const [copiedTrip, setCopiedTrip] = useState(false);
 
   const activeTrip =
     plan.trips.find((t) => t.trip_index === selectedTripIdx) ?? plan.trips[0];
@@ -112,8 +118,25 @@ export function GroceryChecklist({
         onSetPriceOverride(pk.store_pack_id, majorToMinorUnits(raw));
       }
     }
+    trackEvent("price_overridden", { ingredient: editingItem.canonical_name });
     setEditingItem(null);
   };
+
+  const handleCopyWhatsApp = async () => {
+    const text = formatTripForWhatsApp(plan, activeTrip, priceOverrides);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedTrip(true);
+      trackEvent("whatsapp_exported", { method: "copy", trip_index: activeTrip.trip_index });
+      setTimeout(() => setCopiedTrip(false), 2000);
+    } catch {
+      // Fallback ignored if clipboard denied
+    }
+  };
+
+  const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
+    formatTripForWhatsApp(plan, activeTrip, priceOverrides),
+  )}`;
 
   return (
     <div className="space-y-4">
@@ -152,19 +175,62 @@ export function GroceryChecklist({
 
       {/* Active Trip Header */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShoppingBasket className="h-4 w-4 text-primary" />
-              {activeTrip.label}
-            </CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Tap items to check off · Tap price to override with local mart rate
-            </p>
+        <CardHeader className="space-y-3 pb-3">
+          <div className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShoppingBasket className="h-4 w-4 text-primary" />
+                {activeTrip.label}
+              </CardTitle>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Tap items to check off · Tap price to override with local mart rate
+              </p>
+            </div>
+            <span className="shrink-0 text-base font-bold text-primary">
+              {formatMinorUnits(tripLiveSubtotal, currency)}
+            </span>
           </div>
-          <span className="text-base font-bold text-primary">
-            {formatMinorUnits(tripLiveSubtotal, currency)}
-          </span>
+
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCopyWhatsApp()}
+              className="h-9 flex-1 text-xs"
+            >
+              {copiedTrip ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-primary" /> Copied for WhatsApp
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" /> Copy for WhatsApp
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              asChild
+              className="h-9 px-3 text-xs"
+            >
+              <a
+                href={whatsappShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  trackEvent("whatsapp_exported", {
+                    method: "share_link",
+                    trip_index: activeTrip.trip_index,
+                  })
+                }
+              >
+                <Share2 className="h-3.5 w-3.5" /> Share
+              </a>
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-5">
@@ -200,9 +266,10 @@ export function GroceryChecklist({
                         <Checkbox
                           id={`chk-${checkKey}`}
                           checked={isChecked}
-                          onCheckedChange={() =>
-                            onToggleChecked(activeTrip.trip_index, item.ingredient_id)
-                          }
+                          onCheckedChange={() => {
+                            trackEvent("item_checked", { checked: !isChecked });
+                            onToggleChecked(activeTrip.trip_index, item.ingredient_id);
+                          }}
                           className="mt-0.5"
                         />
                         <div className="min-w-0 flex-1">
@@ -287,6 +354,9 @@ export function GroceryChecklist({
                           href={item.store_search_url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackEvent("store_link_clicked", { ingredient: item.canonical_name })
+                          }
                           aria-label={`Search ${item.canonical_name} in store`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                         >
