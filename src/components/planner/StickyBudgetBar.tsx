@@ -11,6 +11,7 @@ import {
   Sparkles,
   Utensils,
 } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,7 +96,7 @@ export function StickyBudgetBar({
                 <div className="flex items-baseline gap-1.5">
                   <motion.span
                     key={liveTotal}
-                    initial={{ scale: 1.06, color: "#166534" }}
+                    initial={{ scale: 1.08, color: "var(--primary)" }}
                     animate={{ scale: 1, color: "var(--foreground)" }}
                     transition={{ duration: 0.25 }}
                     className="text-lg font-extrabold tracking-tight"
@@ -131,6 +132,7 @@ export function StickyBudgetBar({
             </div>
 
             <div className="flex items-center gap-1.5">
+              <ThemeToggle />
               {onRunItBack && (
                 <Button
                   type="button"
@@ -178,8 +180,8 @@ export function StickyBudgetBar({
             <span className="rounded-full bg-secondary px-2.5 py-0.5 font-semibold text-foreground">
               {formatMinorUnits(liveCostPerMeal, currency)}/meal
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800">
-              <Flame className="h-3 w-3" /> {plan.scoreboard.daily_kcal_per_person} kcal
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
+              <Flame className="h-3 w-3 text-orange-500" /> {plan.scoreboard.daily_kcal_per_person} kcal
             </span>
             <span className="rounded-full bg-accent px-2.5 py-0.5 font-semibold text-accent-foreground">
               {plan.scoreboard.daily_protein_g_per_person}g protein/day
@@ -188,7 +190,7 @@ export function StickyBudgetBar({
               <button
                 type="button"
                 onClick={() => setRealityOpen(true)}
-                className="ml-auto font-semibold text-amber-700 underline underline-offset-2 cursor-pointer"
+                className="ml-auto font-semibold text-amber-700 underline underline-offset-2 cursor-pointer dark:text-amber-300"
               >
                 Fix Budget
               </button>
@@ -201,7 +203,7 @@ export function StickyBudgetBar({
       <Dialog open={realityOpen} onOpenChange={setRealityOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-800">
+            <DialogTitle className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
               <AlertTriangle className="h-5 w-5" />
               Budget Reality Check
             </DialogTitle>
@@ -229,7 +231,7 @@ export function StickyBudgetBar({
           </DialogHeader>
 
           <div className="mt-4 space-y-3">
-            <div className="rounded-2xl border border-emerald-200 bg-accent/50 p-3.5">
+            <div className="rounded-2xl border border-emerald-200 bg-accent/50 p-3.5 dark:border-emerald-500/30">
               <p className="text-sm font-semibold">Keep this exact plan</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Raise your budget to match the lowest-cost store packs for these meals.

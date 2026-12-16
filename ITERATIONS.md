@@ -4,8 +4,8 @@
 - **Stack:** Next.js (App Router), Tailwind CSS, Zustand, TanStack Query, PWA
 - **Companion Repo:** https://github.com/deepanshuhyb/bucketup-backend
 - **Current Milestone:** M5
-- **Latest Iteration:** IT-007
-- **Last Updated:** 2026-12-17 00:57
+- **Latest Iteration:** IT-008
+- **Last Updated:** 2026-12-17 01:07
 
 ---
 
@@ -13,9 +13,10 @@
 
 ### Architecture & Key Modules
 <!-- SNAPSHOT_ARCHITECTURE_START -->
-- Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + shadcn/ui + Framer Motion + Plus Jakarta Sans & Fraunces culinary typography
-- Food-forward warm sage/cream/terracotta design system with seasonal `In Season` badges, grouped IN/US/EU region selector, and EUR/USD/INR presets
-- M4/M5 Retention & Native Mobile: `CookModeModal` (native/web Screen Wake Lock), Clear My Fridge, Run It Back, Rolling Week refresh, and Capacitor 8 `ios/` & `android/` packaging (`src/lib/nativeBridge.ts`)
+- Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + shadcn/ui + Framer Motion (MotionConfig reducedMotion="user") + Plus Jakarta Sans & Fraunces typography
+- Espresso-sage Dark & Light theme system (`ThemeToggle`, zero-flash SSR script, `theme-switching` snap guard) + food-app quick-commerce UI inspired by Swiggy, Blinkit, Zomato & NYT Cooking
+- Direction-aware 5-step `SetupWizard` choreography, `layoutId` segmented tabs & trip pills, collapsible aisles, basket completion banner, and dark-kitchen `CookModeModal`
+- M5 Capacitor 8 `ios/` & `android/` packaging (`src/lib/nativeBridge.ts`)
 <!-- SNAPSHOT_ARCHITECTURE_END -->
 
 ### Active Contracts, Schemas & Endpoints
@@ -37,6 +38,12 @@
 ## Iteration Log
 
 <!-- ITERATION_LOG_START -->
+### [IT-008] 2026-12-17 01:07 · `major` · `M5` — Add Dark/Light theme toggle and per-step food-app motion overhaul
+- **Summary:** Implemented a persistent Espresso-Sage Dark/Light theme system with ThemeToggle and zero-flash layout script, directional and staggered Framer Motion choreography across all 5 SetupWizard steps, sliding layoutId segmented workspace tabs, collapsible aisle cards with basket progress, slot-tinted MealPlan cards, and CookMode step progress.
+- **Files:** `src/app/globals.css`, `src/app/layout.tsx`, `src/app/providers.tsx`, `src/app/page.tsx`, `src/store/usePlannerStore.ts`, `src/lib/motion.ts`, `src/components/ThemeToggle.tsx`, `src/components/ui/badge.tsx`, `src/components/ui/dialog.tsx`, `src/components/ui/switch.tsx`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/StickyBudgetBar.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`, `src/components/planner/CookModeModal.tsx`, `tests/e2e/planner.spec.ts`
+- **Cross-Repo Impact:** None (frontend-only UI & theme overhaul; consumes existing bucketup-backend M5 API contracts).
+- **Verification:** pnpm typecheck (0 errors); pnpm build (succeeded); pnpm test:e2e (1 passed in 7.5s covering dark toggle reload persistence, back/forward steps, Cook Mode & shuffle); mobile visual audit at 390x844 in Dark and Light modes (0 console errors, 0 horizontal overflow)
+
 ### [IT-007] 2026-12-17 00:57 · `major` · `M5` — Add seasonal UI badges, IN/US/EU EUR support, and Capacitor iOS/Android native apps
 - **Summary:** Grouped setup regions into India, United States, and European Union with EUR budget presets, added In Season emerald badges across GroceryChecklist and MealPlanView passing plan_month, and packaged Capacitor 8 ios/ and android/ projects with static export config and native KeepAwake/Share bridges.
 - **Files:** `capacitor.config.ts`, `next.config.ts`, `package.json`, `pnpm-lock.yaml`, `src/app/manifest.ts`, `src/app/page.tsx`, `src/lib/nativeBridge.ts`, `src/components/planner/CookModeModal.tsx`, `src/components/planner/SetupWizard.tsx`, `src/components/planner/GroceryChecklist.tsx`, `src/components/planner/MealPlanView.tsx`, `ios/`, `android/`

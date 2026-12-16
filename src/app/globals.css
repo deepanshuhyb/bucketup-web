@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -51,11 +53,72 @@
   --radius: 0.9rem;
 }
 
+.dark {
+  color-scheme: dark;
+  --background: #0f1310;
+  --foreground: #f2efe8;
+  --card: #171c18;
+  --card-foreground: #f2efe8;
+  --popover: #1c221d;
+  --popover-foreground: #f2efe8;
+  --primary: #22c55e;
+  --primary-foreground: #07190e;
+  --secondary: #212822;
+  --secondary-foreground: #e5ebe6;
+  --muted: #1b211c;
+  --muted-foreground: #9ba89d;
+  --accent: #143622;
+  --accent-foreground: #86efac;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #2a332c;
+  --input: #344036;
+  --ring: #22c55e;
+}
+
 body {
-  background: radial-gradient(circle at top right, #f0f7f1 0%, var(--background) 42%);
+  background: radial-gradient(
+    circle at top right,
+    color-mix(in srgb, var(--primary) 11%, transparent) 0%,
+    var(--background) 44%
+  );
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-property: none !important;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.shimmer-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--foreground) 8%, transparent),
+    transparent
+  );
+  animation: shimmer-sweep 1.5s infinite;
 }
 
 .font-display {

@@ -32,30 +32,38 @@ import type { MealSlot, PlannedMealDto, PlanResponse } from "@/types/generated";
 
 const SLOT_STYLE: Record<
   MealSlot,
-  { label: string; badgeClass: string; accentBar: string; Icon: typeof Sun }
+  { label: string; badgeClass: string; accentBar: string; tintBg: string; Icon: typeof Sun }
 > = {
   breakfast: {
     label: "Breakfast",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+    badgeClass:
+      "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30",
     accentBar: "border-l-amber-400",
+    tintBg: "bg-gradient-to-br from-amber-50/40 via-card to-card dark:from-amber-950/20",
     Icon: Sunrise,
   },
   lunch: {
     label: "Lunch",
-    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    badgeClass:
+      "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30",
     accentBar: "border-l-emerald-500",
+    tintBg: "bg-gradient-to-br from-emerald-50/40 via-card to-card dark:from-emerald-950/20",
     Icon: Sun,
   },
   snack: {
     label: "Snack",
-    badgeClass: "bg-rose-50 text-rose-800 border-rose-200",
+    badgeClass:
+      "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30",
     accentBar: "border-l-rose-400",
+    tintBg: "bg-gradient-to-br from-rose-50/40 via-card to-card dark:from-rose-950/20",
     Icon: Coffee,
   },
   dinner: {
     label: "Dinner",
-    badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    badgeClass:
+      "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-200 dark:border-indigo-500/30",
     accentBar: "border-l-indigo-400",
+    tintBg: "bg-gradient-to-br from-indigo-50/40 via-card to-card dark:from-indigo-950/20",
     Icon: Moon,
   },
 };
@@ -111,9 +119,9 @@ export function MealPlanView({
                       exit={{ opacity: 0, scale: 0.97 }}
                       transition={{ type: "spring", stiffness: 380, damping: 28 }}
                       className={cn(
-                        "rounded-2xl border border-l-4 bg-card p-4 shadow-xs transition-colors",
+                        "rounded-2xl border border-l-4 p-4 shadow-xs transition-colors",
                         slotMeta.accentBar,
-                        isLocked ? "border-primary/50 bg-accent/25" : "border-border",
+                        isLocked ? "border-primary/50 bg-accent/25" : cn("border-border", slotMeta.tintBg),
                       )}
                     >
                       <div className="flex flex-wrap items-center gap-1.5">

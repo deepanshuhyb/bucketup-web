@@ -11,6 +11,8 @@ import type {
   PlanResponse,
 } from "@/types/generated";
 
+export type ThemeMode = "light" | "dark" | "system";
+
 export interface MyKitchenProfile {
   regionId: string;
   storeId: string;
@@ -26,6 +28,7 @@ export interface MyKitchenProfile {
 
 interface PlannerStoreState {
   schemaVersion: number;
+  theme: ThemeMode;
   profile: MyKitchenProfile;
   budgetMinorUnits: number;
   people: number;
@@ -37,6 +40,7 @@ interface PlannerStoreState {
   lockedMealKeys: string[];
   hasCompletedSetup: boolean;
   carryoverInventory: CarryoverItemDto[];
+  setTheme: (theme: ThemeMode) => void;
   setProfile: (partial: Partial<MyKitchenProfile>) => void;
   setScale: (partial: {
     budgetMinorUnits?: number;
@@ -74,6 +78,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
   persist(
     (setState) => ({
       schemaVersion: 1,
+      theme: "system",
       profile: {
         regionId: "",
         storeId: "",
@@ -96,6 +101,7 @@ export const usePlannerStore = create<PlannerStoreState>()(
       lockedMealKeys: [],
       hasCompletedSetup: false,
       carryoverInventory: [],
+      setTheme: (theme) => setState({ theme }),
       setProfile: (partial) =>
         setState((s) => ({
           profile: { ...s.profile, ...partial },

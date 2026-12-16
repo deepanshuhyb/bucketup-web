@@ -28,6 +28,12 @@ import { Switch } from "@/components/ui/switch";
 import { usePantryStaples, useRegionalIngredients } from "@/hooks/usePlannerApi";
 import { trackEvent } from "@/lib/analytics";
 import { formatMinorUnits, majorToMinorUnits, minorToMajorUnits } from "@/lib/currency";
+import {
+  SPRING_SNAPPY,
+  STAGGER_GRID_VARIANTS,
+  STAGGER_ITEM_VARIANTS,
+  WIZARD_STEP_VARIANTS,
+} from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import type { Appliance, DietType, MacroGoal, RegionDto } from "@/types/generated";
@@ -112,10 +118,17 @@ export function SetupWizard({
   } = usePlannerStore();
 
   const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState(1);
   const [quickMode, setQuickMode] = useState(hasCompletedSetup);
   const [blacklistQuery, setBlacklistQuery] = useState("");
   const [carryoverQuery, setCarryoverQuery] = useState("");
   const [countryFilter, setCountryFilter] = useState<string>("ALL");
+
+  const goToStep = (nextStep: number) => {
+    const clamped = Math.max(1, Math.min(5, nextStep));
+    setDirection(clamped >= step ? 1 : -1);
+    setStep(clamped);
+  };
 
   const selectedRegion = regions.find((r) => r.id === profile.regionId) ?? regions[0];
   const selectedStore =
@@ -232,8 +245,13 @@ export function SetupWizard({
   // Returning user "My Kitchen" Quick-Generate view
   if (quickMode && hasCompletedSetup && selectedRegion && selectedStore) {
     return (
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-4 pb-10">
-        <Card className="border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-card to-card">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="mx-auto flex w-full max-w-lg flex-col gap-4 pb-10"
+      >
+        <Card className="border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-card to-card dark:border-emerald-500/25 dark:from-emerald-950/35">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <Badge variant="accent">
@@ -244,13 +262,14 @@ export function SetupWizard({
                 size="sm"
                 onClick={() => {
                   setQuickMode(false);
+                  setDirection(-1);
                   setStep(1);
                 }}
               >
                 Edit Kitchen &amp; Store
               </Button>
             </div>
-            <CardTitle className="pt-1 text-xl">Quick Plan Generator</CardTitle>
+            <CardTitle className="pt-1 font-display text-xl">Quick Plan Generator</CardTitle>
             <CardDescription>
               {selectedRegion.sub_region} · {selectedStore.name} ·{" "}
               {DIET_OPTIONS.find((d) => d.value === profile.dietType)?.label} ·{" "}
@@ -272,19 +291,20 @@ export function SetupWizard({
               />
               <div className="flex flex-wrap gap-2">
                 {budgetPresets.map((preset) => (
-                  <button
+                  <motion.button
                     key={preset}
                     type="button"
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => setScale({ budgetMinorUnits: preset })}
                     className={cn(
                       "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
                       budgetMinorUnits === preset
-                        ? "border-primary bg-primary text-primary-foreground"
+                        ? "border-primary bg-primary text-primary-foreground shadow-xs"
                         : "border-border bg-secondary/70 text-foreground hover:bg-secondary",
                     )}
                   >
                     {formatMinorUnits(preset, currency)}
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </div>
@@ -296,19 +316,20 @@ export function SetupWizard({
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[3, 7, 14, 30].map((d) => (
-                    <button
+                    <motion.button
                       key={d}
                       type="button"
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => setScale({ days: d })}
                       className={cn(
                         "h-10 rounded-xl border text-xs font-semibold transition-colors cursor-pointer",
                         days === d
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
                           : "border-border bg-card hover:bg-secondary",
                       )}
                     >
                       {d} days
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               </div>
@@ -327,7 +348,15 @@ export function SetupWizard({
                   >
                     -
                   </Button>
-                  <span className="text-sm font-semibold">{people}</span>
+                  <motion.span
+                    key={people}
+                    initial={{ scale: 1.25, opacity: 0.6 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={SPRING_SNAPPY}
+                    className="text-sm font-bold"
+                  >
+                    {people}
+                  </motion.span>
                   <Button
                     type="button"
                     variant="ghost"
@@ -342,7 +371,7 @@ export function SetupWizard({
             </div>
 
             {errorMessage && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
                 {errorMessage}
               </div>
             )}
@@ -380,27 +409,48 @@ export function SetupWizard({
               )}
               {carryoverInventory.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {carryoverInventory.map((c) => {
-                    const name =
-                      allIngredientsQuery.data?.ingredients.find(
-                        (i) => i.ingredient_id === c.ingredient_id,
-                      )?.canonical_name ?? "Leftover";
-                    return (
-                      <Badge key={c.ingredient_id} variant="accent" className="pr-1">
-                        {name}
-                        <button
-                          type="button"
-                          onClick={() => toggleCarryoverItem(c.ingredient_id)}
-                          className="ml-1 rounded-full p-0.5 hover:bg-emerald-200/60 cursor-pointer"
+                  <AnimatePresence mode="popLayout">
+                    {carryoverInventory.map((c) => {
+                      const name =
+                        allIngredientsQuery.data?.ingredients.find(
+                          (i) => i.ingredient_id === c.ingredient_id,
+                        )?.canonical_name ?? "Leftover";
+                      return (
+                        <motion.div
+                          key={c.ingredient_id}
+                          layout
+                          initial={{ scale: 0.85, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.8, opacity: 0 }}
+                          transition={SPRING_SNAPPY}
                         >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    );
-                  })}
+                          <Badge variant="accent" className="pr-1">
+                            {name}
+                            <button
+                              type="button"
+                              onClick={() => toggleCarryoverItem(c.ingredient_id)}
+                              className="ml-1 rounded-full p-0.5 hover:bg-emerald-200/60 dark:hover:bg-emerald-500/30 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
                 </div>
               )}
             </div>
+
+            {isGenerating && (
+              <div className="space-y-2 rounded-2xl border border-border bg-secondary/40 p-3">
+                <p className="text-xs font-semibold text-primary">
+                  Matching store packs &amp; spoilage sequence...
+                </p>
+                <div className="shimmer-bar h-3 w-3/4 rounded-full bg-muted" />
+                <div className="shimmer-bar h-3 w-1/2 rounded-full bg-muted" />
+              </div>
+            )}
 
             <div className="flex flex-col gap-2">
               <Button
@@ -426,7 +476,7 @@ export function SetupWizard({
             </div>
           </CardContent>
         </Card>
-      </div>
+      </motion.div>
     );
   }
 
@@ -435,13 +485,19 @@ export function SetupWizard({
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 pb-10">
-      {/* Progress Header */}
-      <div className="space-y-2.5">
+      {/* Animated 5-Step Segmented Header */}
+      <div className="space-y-3">
         <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+          <motion.span
+            key={step}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className="inline-flex items-center gap-1.5 font-semibold text-primary"
+          >
             <StepIcon className="h-3.5 w-3.5" />
             Step {step} of 5 · {currentMeta.title}
-          </span>
+          </motion.span>
           {hasCompletedSetup && (
             <button
               type="button"
@@ -452,18 +508,57 @@ export function SetupWizard({
             </button>
           )}
         </div>
+
+        <div className="grid grid-cols-5 gap-1.5">
+          {STEP_META.map((meta, idx) => {
+            const num = idx + 1;
+            const isCurrent = step === num;
+            const isDone = num < step;
+            return (
+              <button
+                key={meta.title}
+                type="button"
+                aria-label={`Go to step ${num}: ${meta.title}`}
+                disabled={num > step}
+                onClick={() => {
+                  if (num < step) goToStep(num);
+                }}
+                className={cn(
+                  "relative flex h-8 items-center justify-center gap-1 rounded-xl border text-[11px] font-bold transition-colors",
+                  isCurrent
+                    ? "border-primary/40 text-primary-foreground"
+                    : isDone
+                      ? "border-emerald-300/60 bg-accent/70 text-accent-foreground hover:bg-accent cursor-pointer dark:border-emerald-500/30"
+                      : "border-border bg-secondary/40 text-muted-foreground/70 cursor-default",
+                )}
+              >
+                {isCurrent && (
+                  <motion.span
+                    layoutId="wizard-step-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-[11px] bg-primary shadow-xs"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-1">
+                  {isDone ? <Check className="h-3 w-3" /> : num}
+                </span>
+              </button>
+            );
+          })}
+        </div>
         <Progress value={(step / 5) * 100} />
       </div>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" custom={direction}>
         <motion.div
           key={step}
-          initial={{ opacity: 0, x: 12 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -12 }}
-          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          custom={direction}
+          variants={WIZARD_STEP_VARIANTS}
+          initial="enter"
+          animate="center"
+          exit="exit"
         >
-          <Card className="shadow-sm">
+          <Card className="overflow-hidden shadow-sm">
         <CardHeader>
           <CardTitle className="font-display text-xl">{currentMeta.title}</CardTitle>
           <CardDescription>{currentMeta.subtitle}</CardDescription>
@@ -472,8 +567,13 @@ export function SetupWizard({
         <CardContent className="space-y-5">
           {/* STEP 1: BUDGET & SCALE */}
           {step === 1 && (
-            <>
-              <div className="space-y-2">
+            <motion.div
+              variants={STAGGER_GRID_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              className="space-y-5"
+            >
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Total Grocery Budget ({currency})
                 </label>
@@ -488,53 +588,62 @@ export function SetupWizard({
                 />
                 <div className="flex flex-wrap gap-2">
                   {budgetPresets.map((preset) => (
-                    <button
+                    <motion.button
                       key={preset}
                       type="button"
+                      whileTap={{ scale: 0.94 }}
                       onClick={() => setScale({ budgetMinorUnits: preset })}
                       className={cn(
                         "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                         budgetMinorUnits === preset
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
                           : "border-border bg-secondary/70 hover:bg-secondary",
                       )}
                     >
                       {formatMinorUnits(preset, currency)}
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="space-y-2">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Duration
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   {[3, 7, 14, 30].map((d) => (
-                    <button
+                    <motion.button
                       key={d}
                       type="button"
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => setScale({ days: d })}
                       className={cn(
                         "h-11 rounded-xl border text-sm font-semibold transition-colors cursor-pointer",
                         days === d
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
                           : "border-border bg-card hover:bg-secondary",
                       )}
                     >
                       {d}d
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
-                {days > 7 && (
-                  <p className="text-xs text-muted-foreground">
-                    Plans &gt;7 days automatically split into Bulk Day 1 + Fresh Restock trips so
-                    nothing spoils.
-                  </p>
-                )}
-              </div>
+                <AnimatePresence>
+                  {days > 7 && (
+                    <motion.p
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden text-xs text-muted-foreground"
+                    >
+                      Plans &gt;7 days automatically split into Bulk Day 1 + Fresh Restock trips so
+                      nothing spoils.
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </motion.div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     People
@@ -549,7 +658,15 @@ export function SetupWizard({
                     >
                       -
                     </Button>
-                    <span className="text-sm font-semibold">{people}</span>
+                    <motion.span
+                      key={people}
+                      initial={{ scale: 1.25, opacity: 0.6 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={SPRING_SNAPPY}
+                      className="text-sm font-bold"
+                    >
+                      {people}
+                    </motion.span>
                     <Button
                       type="button"
                       variant="ghost"
@@ -568,69 +685,78 @@ export function SetupWizard({
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[2, 3, 4].map((m) => (
-                      <button
+                      <motion.button
                         key={m}
                         type="button"
+                        whileTap={{ scale: 0.94 }}
                         onClick={() => setScale({ mealsPerDay: m })}
                         className={cn(
                           "h-11 rounded-xl border text-sm font-semibold transition-colors cursor-pointer",
                           mealsPerDay === m
-                            ? "border-primary bg-primary text-primary-foreground"
+                            ? "border-primary bg-primary text-primary-foreground shadow-xs"
                             : "border-border bg-card hover:bg-secondary",
                         )}
                       >
                         {m}
-                      </button>
+                      </motion.button>
                     ))}
                   </div>
                 </div>
-              </div>
-            </>
+              </motion.div>
+            </motion.div>
           )}
 
           {/* STEP 2: REGION & STORE */}
           {step === 2 && (
-            <>
+            <motion.div
+              variants={STAGGER_GRID_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              className="space-y-5"
+            >
               {isLoadingRegions ? (
-                <p className="text-sm text-muted-foreground">Loading regional catalogs...</p>
+                <div className="space-y-2.5">
+                  <div className="shimmer-bar h-14 rounded-xl bg-muted" />
+                  <div className="shimmer-bar h-14 rounded-xl bg-muted" />
+                  <div className="shimmer-bar h-14 rounded-xl bg-muted" />
+                </div>
               ) : (
                 <>
-                  <div className="space-y-2">
+                  <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Country
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setCountryFilter("ALL")}
-                        className={cn(
-                          "rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
-                          countryFilter === "ALL"
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-secondary/70",
-                        )}
-                      >
-                        All Markets
-                      </button>
-                      {countries.map((c) => (
-                        <button
-                          key={c.code}
-                          type="button"
-                          onClick={() => setCountryFilter(c.code)}
-                          className={cn(
-                            "rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
-                            countryFilter === c.code
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-secondary/70",
-                          )}
-                        >
-                          {c.label}
-                        </button>
-                      ))}
+                      {[{ code: "ALL", label: "All Markets" }, ...countries].map((c) => {
+                        const active = countryFilter === c.code;
+                        return (
+                          <motion.button
+                            key={c.code}
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() => setCountryFilter(c.code)}
+                            className={cn(
+                              "relative rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                              active
+                                ? "border-primary/40 text-primary-foreground"
+                                : "border-border bg-secondary/70 text-foreground hover:bg-secondary",
+                            )}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="wizard-country-pill"
+                                transition={SPRING_SNAPPY}
+                                className="absolute inset-0 rounded-full bg-primary"
+                              />
+                            )}
+                            <span className="relative z-10">{c.label}</span>
+                          </motion.button>
+                        );
+                      })}
                     </div>
-                  </div>
+                  </motion.div>
 
-                  <div className="space-y-2">
+                  <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Sub-Region / Cuisine
                     </label>
@@ -638,9 +764,11 @@ export function SetupWizard({
                       {filteredRegions.map((r) => {
                         const active = selectedRegion?.id === r.id;
                         return (
-                          <button
+                          <motion.button
                             key={r.id}
                             type="button"
+                            layout
+                            whileTap={{ scale: 0.985 }}
                             onClick={() => {
                               setProfile({
                                 regionId: r.id,
@@ -660,7 +788,7 @@ export function SetupWizard({
                             className={cn(
                               "flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition-colors cursor-pointer",
                               active
-                                ? "border-primary bg-accent/60"
+                                ? "border-primary bg-accent/60 shadow-xs"
                                 : "border-border bg-card hover:bg-secondary/50",
                             )}
                           >
@@ -671,15 +799,31 @@ export function SetupWizard({
                                 {r.display_unit_system === "us_customary" ? "oz / lb / cups" : "g / kg / ml"}
                               </p>
                             </div>
-                            {active && <Check className="h-4 w-4 text-primary" />}
-                          </button>
+                            <AnimatePresence>
+                              {active && (
+                                <motion.span
+                                  initial={{ scale: 0.5, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0.5, opacity: 0 }}
+                                  transition={SPRING_SNAPPY}
+                                >
+                                  <Check className="h-4 w-4 text-primary" />
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
+                          </motion.button>
                         );
                       })}
                     </div>
-                  </div>
+                  </motion.div>
 
                   {selectedRegion && (
-                    <div className="space-y-2">
+                    <motion.div
+                      key={selectedRegion.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="space-y-2"
+                    >
                       <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         Local Mart
                       </label>
@@ -687,14 +831,15 @@ export function SetupWizard({
                         {selectedRegion.stores.map((st) => {
                           const active = selectedStore?.id === st.id;
                           return (
-                            <button
+                            <motion.button
                               key={st.id}
                               type="button"
+                              whileTap={{ scale: 0.96 }}
                               onClick={() => setProfile({ storeId: st.id })}
                               className={cn(
                                 "flex items-center justify-between rounded-xl border p-3 text-left transition-colors cursor-pointer",
                                 active
-                                  ? "border-primary bg-accent/60"
+                                  ? "border-primary bg-accent/60 shadow-xs"
                                   : "border-border bg-card hover:bg-secondary/50",
                               )}
                             >
@@ -703,21 +848,26 @@ export function SetupWizard({
                                 {st.name}
                               </span>
                               {active && <Check className="h-4 w-4 text-primary" />}
-                            </button>
+                            </motion.button>
                           );
                         })}
                       </div>
-                    </div>
+                    </motion.div>
                   )}
                 </>
               )}
-            </>
+            </motion.div>
           )}
 
           {/* STEP 3: DIET, GOALS & EXCLUSIONS */}
           {step === 3 && (
-            <>
-              <div className="space-y-2">
+            <motion.div
+              variants={STAGGER_GRID_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              className="space-y-5"
+            >
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Diet Type
                 </label>
@@ -725,26 +875,27 @@ export function SetupWizard({
                   {DIET_OPTIONS.map((opt) => {
                     const active = profile.dietType === opt.value;
                     return (
-                      <button
+                      <motion.button
                         key={opt.value}
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => setProfile({ dietType: opt.value })}
                         className={cn(
                           "rounded-xl border p-3 text-left transition-colors cursor-pointer",
                           active
-                            ? "border-primary bg-accent/60"
+                            ? "border-primary bg-accent/60 shadow-xs"
                             : "border-border bg-card hover:bg-secondary/50",
                         )}
                       >
                         <p className="text-sm font-semibold">{opt.label}</p>
                         <p className="text-xs text-muted-foreground">{opt.desc}</p>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="space-y-2">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Macro &amp; Diet Goal
                 </label>
@@ -752,26 +903,27 @@ export function SetupWizard({
                   {GOAL_OPTIONS.map((g) => {
                     const active = profile.goal === g.value;
                     return (
-                      <button
+                      <motion.button
                         key={g.value}
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => setProfile({ goal: g.value })}
                         className={cn(
                           "rounded-xl border p-3 text-left transition-colors cursor-pointer",
                           active
-                            ? "border-primary bg-accent/60"
+                            ? "border-primary bg-accent/60 shadow-xs"
                             : "border-border bg-card hover:bg-secondary/50",
                         )}
                       >
                         <p className="text-sm font-semibold">{g.label}</p>
                         <p className="text-xs text-muted-foreground">{g.desc}</p>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="space-y-2">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Allergies
                 </label>
@@ -779,25 +931,26 @@ export function SetupWizard({
                   {COMMON_ALLERGIES.map((al) => {
                     const active = profile.allergies.includes(al.value);
                     return (
-                      <button
+                      <motion.button
                         key={al.value}
                         type="button"
+                        whileTap={{ scale: 0.94 }}
                         onClick={() => toggleAllergy(al.value)}
                         className={cn(
                           "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                           active
-                            ? "border-destructive bg-red-50 text-red-800"
+                            ? "border-destructive bg-red-50 text-red-800 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-300"
                             : "border-border bg-card hover:bg-secondary",
                         )}
                       >
                         {active ? `✕ ${al.label}` : al.label}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="space-y-2">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Never Suggest (Blacklist Ingredients)
                 </label>
@@ -813,9 +966,10 @@ export function SetupWizard({
                 {filteredBlacklistOptions.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-secondary/40 p-2">
                     {filteredBlacklistOptions.map((item) => (
-                      <button
+                      <motion.button
                         key={item.ingredient_id}
                         type="button"
+                        whileTap={{ scale: 0.94 }}
                         onClick={() => {
                           setProfile({
                             excludedIngredientIds: [
@@ -828,41 +982,57 @@ export function SetupWizard({
                         className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium hover:border-primary cursor-pointer"
                       >
                         + {item.canonical_name}
-                      </button>
+                      </motion.button>
                     ))}
                   </div>
                 )}
                 {selectedBlacklistItems.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    {selectedBlacklistItems.map((item) => (
-                      <Badge key={item.ingredient_id} variant="destructive" className="pr-1.5">
-                        {item.canonical_name}
-                        <button
-                          type="button"
-                          aria-label={`Remove ${item.canonical_name}`}
-                          onClick={() =>
-                            setProfile({
-                              excludedIngredientIds: profile.excludedIngredientIds.filter(
-                                (id) => id !== item.ingredient_id,
-                              ),
-                            })
-                          }
-                          className="ml-1 rounded-full p-0.5 hover:bg-red-200/60 cursor-pointer"
+                    <AnimatePresence mode="popLayout">
+                      {selectedBlacklistItems.map((item) => (
+                        <motion.div
+                          key={item.ingredient_id}
+                          layout
+                          initial={{ scale: 0.85, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.8, opacity: 0 }}
+                          transition={SPRING_SNAPPY}
                         >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ))}
+                          <Badge variant="destructive" className="pr-1.5">
+                            {item.canonical_name}
+                            <button
+                              type="button"
+                              aria-label={`Remove ${item.canonical_name}`}
+                              onClick={() =>
+                                setProfile({
+                                  excludedIngredientIds: profile.excludedIngredientIds.filter(
+                                    (id) => id !== item.ingredient_id,
+                                  ),
+                                })
+                              }
+                              className="ml-1 rounded-full p-0.5 hover:bg-red-200/60 dark:hover:bg-red-500/30 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
                   </div>
                 )}
-              </div>
-            </>
+              </motion.div>
+            </motion.div>
           )}
 
           {/* STEP 4: KITCHEN APPLIANCES & EFFORT */}
           {step === 4 && (
-            <>
-              <div className="space-y-2">
+            <motion.div
+              variants={STAGGER_GRID_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              className="space-y-5"
+            >
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Cold Storage (Controls Trip Splitting &amp; Shelf Life)
                 </label>
@@ -870,14 +1040,15 @@ export function SetupWizard({
                   {COLD_STORAGE.map((item) => {
                     const active = profile.appliances.includes(item.value);
                     return (
-                      <button
+                      <motion.button
                         key={item.value}
                         type="button"
+                        whileTap={{ scale: 0.985 }}
                         onClick={() => toggleAppliance(item.value)}
                         className={cn(
                           "flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors cursor-pointer",
                           active
-                            ? "border-primary bg-accent/60"
+                            ? "border-primary bg-accent/60 shadow-xs"
                             : "border-border bg-card hover:bg-secondary/50",
                         )}
                       >
@@ -885,7 +1056,9 @@ export function SetupWizard({
                           <p className="text-sm font-semibold">{item.label}</p>
                           <p className="text-xs text-muted-foreground">{item.hint}</p>
                         </div>
-                        <div
+                        <motion.div
+                          animate={{ scale: active ? 1 : 0.92 }}
+                          transition={SPRING_SNAPPY}
                           className={cn(
                             "flex h-6 w-6 items-center justify-center rounded-full border",
                             active
@@ -894,14 +1067,14 @@ export function SetupWizard({
                           )}
                         >
                           {active && <Check className="h-3.5 w-3.5" />}
-                        </div>
-                      </button>
+                        </motion.div>
+                      </motion.button>
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="space-y-2">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Cooking Appliances
                 </label>
@@ -909,27 +1082,28 @@ export function SetupWizard({
                   {COOKING_GEAR.map((gear) => {
                     const active = profile.appliances.includes(gear.value);
                     return (
-                      <button
+                      <motion.button
                         key={gear.value}
                         type="button"
+                        whileTap={{ scale: 0.94 }}
                         onClick={() => toggleAppliance(gear.value)}
                         className={cn(
                           "rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
                           active
-                            ? "border-primary bg-primary text-primary-foreground"
+                            ? "border-primary bg-primary text-primary-foreground shadow-xs"
                             : "border-border bg-card hover:bg-secondary",
                         )}
                       >
                         {gear.label}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
 
               <Separator />
 
-              <div className="space-y-2">
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Max Prep Time Per Meal
                 </label>
@@ -939,27 +1113,31 @@ export function SetupWizard({
                     { val: 30, label: "30 min" },
                     { val: 45, label: "45+ min" },
                   ].map((opt) => (
-                    <button
+                    <motion.button
                       key={opt.val}
                       type="button"
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => setProfile({ maxPrepTimeMins: opt.val })}
                       className={cn(
                         "h-11 rounded-xl border text-xs font-semibold transition-colors cursor-pointer",
                         profile.maxPrepTimeMins === opt.val
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
                           : "border-border bg-card hover:bg-secondary",
                       )}
                     >
                       {opt.label}
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/40 p-3.5">
+              <motion.div
+                variants={STAGGER_ITEM_VARIANTS}
+                className="flex items-center justify-between rounded-xl border border-border bg-secondary/40 p-3.5"
+              >
                 <div className="pr-3">
                   <p className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                    <Flame className="h-4 w-4 text-primary" />
+                    <Flame className="h-4 w-4 text-orange-500" />
                     Cook Once, Eat Twice
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -970,52 +1148,83 @@ export function SetupWizard({
                   checked={profile.cookOnceEatTwice}
                   onCheckedChange={(checked) => setProfile({ cookOnceEatTwice: checked })}
                 />
-              </div>
-            </>
+              </motion.div>
+            </motion.div>
           )}
 
           {/* STEP 5: PANTRY CHECK */}
           {step === 5 && (
-            <>
-              <div className="flex items-center justify-between">
+            <motion.div
+              variants={STAGGER_GRID_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              className="space-y-4"
+            >
+              <motion.div variants={STAGGER_ITEM_VARIANTS} className="flex items-center justify-between">
                 <p className="text-xs text-muted-foreground">
                   Owned staples are excluded from your grocery spend.
                 </p>
                 <Badge variant="accent">{profile.pantryIngredientIds.length} selected</Badge>
-              </div>
+              </motion.div>
 
               {pantryQuery.isLoading ? (
-                <p className="text-sm text-muted-foreground">Loading regional pantry staples...</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <div key={n} className="shimmer-bar h-10 rounded-xl bg-muted" />
+                  ))}
+                </div>
               ) : (
                 <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
                   {(pantryQuery.data?.staples ?? []).map((st) => {
                     const owned = profile.pantryIngredientIds.includes(st.ingredient_id);
                     return (
-                      <button
+                      <motion.button
                         key={st.ingredient_id}
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => togglePantry(st.ingredient_id)}
                         className={cn(
                           "flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer",
                           owned
-                            ? "border-primary bg-accent text-accent-foreground"
+                            ? "border-primary bg-accent text-accent-foreground shadow-xs"
                             : "border-border bg-card hover:bg-secondary/50",
                         )}
                       >
                         <span className="truncate pr-1">{st.canonical_name}</span>
-                        {owned && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
-                      </button>
+                        <AnimatePresence>
+                          {owned && (
+                            <motion.span
+                              initial={{ scale: 0.4, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.4, opacity: 0 }}
+                              transition={SPRING_SNAPPY}
+                            >
+                              <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </motion.button>
                     );
                   })}
                 </div>
               )}
 
+              {isGenerating && (
+                <div className="space-y-2 rounded-2xl border border-border bg-secondary/40 p-3">
+                  <p className="text-xs font-semibold text-primary">
+                    Building zero-waste regional plan &amp; store packs...
+                  </p>
+                  <div className="shimmer-bar h-3 w-4/5 rounded-full bg-muted" />
+                  <div className="shimmer-bar h-3 w-3/5 rounded-full bg-muted" />
+                </div>
+              )}
+
               {errorMessage && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
                   {errorMessage}
                 </div>
               )}
-            </>
+            </motion.div>
           )}
 
           {/* Wizard Navigation */}
@@ -1024,7 +1233,7 @@ export function SetupWizard({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStep((s) => s - 1)}
+                onClick={() => goToStep(step - 1)}
                 className="flex-1"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -1036,7 +1245,7 @@ export function SetupWizard({
                 type="button"
                 onClick={() => {
                   trackEvent("wizard_step_completed", { step });
-                  setStep((s) => s + 1);
+                  goToStep(step + 1);
                 }}
                 disabled={step === 2 && (!selectedRegion || !selectedStore)}
                 className="flex-1"

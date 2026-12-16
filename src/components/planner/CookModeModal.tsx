@@ -13,6 +13,7 @@ import {
   Timer,
   X,
 } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -177,43 +178,65 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
           className="fixed inset-0 z-50 flex flex-col bg-background"
         >
           {/* Top Bar */}
-          <header className="flex items-center justify-between border-b border-border bg-card px-4 py-3.5 shadow-xs">
-            <div className="min-w-0 pr-3">
-              <div className="flex items-center gap-2">
-                <Badge variant="accent">
-                  <ChefHat className="h-3 w-3" /> Hands-Free Cook Mode
-                </Badge>
-                {wakeSupported ? (
-                  <Badge variant={wakeLockActive ? "default" : "secondary"}>
-                    {wakeLockActive ? (
-                      <>
-                        <Eye className="h-3 w-3" /> Screen Awake
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="h-3 w-3" /> Wake Lock Ready
-                      </>
-                    )}
+          <header className="border-b border-border bg-card shadow-xs">
+            <div className="flex items-center justify-between px-4 py-3.5">
+              <div className="min-w-0 pr-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="accent">
+                    <ChefHat className="h-3 w-3" /> Hands-Free Cook Mode
                   </Badge>
-                ) : (
-                  <Badge variant="secondary">Wake Lock Unsupported</Badge>
-                )}
+                  {wakeSupported ? (
+                    <Badge variant={wakeLockActive ? "default" : "secondary"}>
+                      {wakeLockActive ? (
+                        <>
+                          <Eye className="h-3 w-3" /> Screen Awake
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="h-3 w-3" /> Wake Lock Ready
+                        </>
+                      )}
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary">Wake Lock Unsupported</Badge>
+                  )}
+                </div>
+                <h2 className="font-display mt-1 truncate text-lg font-bold text-foreground">
+                  {meal.recipe_detail.name}
+                </h2>
               </div>
-              <h2 className="font-display mt-1 truncate text-lg font-bold text-foreground">
-                {meal.recipe_detail.name}
-              </h2>
-            </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Exit Cook Mode"
-              onClick={onClose}
-              className="shrink-0 rounded-full"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+              <div className="flex shrink-0 items-center gap-2">
+                <ThemeToggle />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Exit Cook Mode"
+                  onClick={onClose}
+                  className="rounded-full"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            {/* Cooking Step Progress Bar */}
+            {meal.recipe_detail.steps.length > 0 && (
+              <div className="h-1 w-full bg-secondary">
+                <motion.div
+                  className="h-full bg-primary"
+                  initial={{ width: 0 }}
+                  animate={{
+                    width: `${Math.round(
+                      (Object.values(doneSteps).filter(Boolean).length /
+                        meal.recipe_detail.steps.length) *
+                        100,
+                    )}%`,
+                  }}
+                  transition={{ type: "spring", stiffness: 260, damping: 28 }}
+                />
+              </div>
+            )}
           </header>
 
           {/* Scrollable Body */}
@@ -235,7 +258,7 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
                       className={cn(
                         "flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 text-sm transition-colors",
                         checked
-                          ? "border-emerald-200 bg-accent/50 text-muted-foreground line-through"
+                          ? "border-emerald-200 bg-accent/50 text-muted-foreground line-through dark:border-emerald-500/30"
                           : "border-border bg-secondary/25 text-foreground",
                       )}
                     >
@@ -273,7 +296,7 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
                     className={cn(
                       "rounded-2xl border p-4 transition-colors",
                       isDone
-                        ? "border-emerald-200 bg-accent/40 opacity-75"
+                        ? "border-emerald-200 bg-accent/40 opacity-75 dark:border-emerald-500/30"
                         : "border-border bg-card shadow-xs",
                     )}
                   >
@@ -304,9 +327,14 @@ export function CookModeModal({ meal, unitSystem, onClose }: CookModeModalProps)
                         </p>
 
                         {timer && (
-                          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
-                            <Timer className="h-4 w-4 text-amber-700" />
-                            <span className="font-mono text-sm font-bold text-amber-950">
+                          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 dark:border-amber-500/30 dark:bg-amber-500/15">
+                            <Timer
+                              className={cn(
+                                "h-4 w-4 text-amber-700 dark:text-amber-300",
+                                timer.running && "animate-pulse",
+                              )}
+                            />
+                            <span className="font-mono text-sm font-bold text-amber-950 dark:text-amber-100">
                               {formatSeconds(timer.remaining)}
                             </span>
                             {timer.remaining === 0 && (

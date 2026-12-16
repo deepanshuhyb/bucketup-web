@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
+  CheckCircle2,
+  ChevronDown,
   Copy,
   Drumstick,
   ExternalLink,
@@ -33,6 +35,7 @@ import { trackEvent } from "@/lib/analytics";
 import { formatMinorUnits, majorToMinorUnits, minorToMajorUnits } from "@/lib/currency";
 import { formatTripForWhatsApp } from "@/lib/exportWhatsapp";
 import { formatQuantity } from "@/lib/units";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type {
   IngredientCategory,
@@ -46,32 +49,37 @@ const AISLE_META: Record<
 > = {
   produce: {
     label: "Fresh Produce",
-    pillBg: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    iconColor: "text-emerald-600",
+    pillBg:
+      "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30",
+    iconColor: "text-emerald-600 dark:text-emerald-300",
     Icon: Leaf,
   },
   protein: {
     label: "Protein & Eggs",
-    pillBg: "bg-rose-50 text-rose-800 border-rose-200",
-    iconColor: "text-rose-600",
+    pillBg:
+      "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30",
+    iconColor: "text-rose-600 dark:text-rose-300",
     Icon: Drumstick,
   },
   dairy: {
     label: "Dairy & Chilled",
-    pillBg: "bg-sky-50 text-sky-800 border-sky-200",
-    iconColor: "text-sky-600",
+    pillBg:
+      "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-500/30",
+    iconColor: "text-sky-600 dark:text-sky-300",
     Icon: Milk,
   },
   dry_staple: {
     label: "Dry Staples & Oils",
-    pillBg: "bg-amber-50 text-amber-800 border-amber-200",
-    iconColor: "text-amber-600",
+    pillBg:
+      "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30",
+    iconColor: "text-amber-600 dark:text-amber-300",
     Icon: Wheat,
   },
   spice: {
     label: "Spices & Condiments",
-    pillBg: "bg-orange-50 text-orange-800 border-orange-200",
-    iconColor: "text-orange-600",
+    pillBg:
+      "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-500/15 dark:text-orange-200 dark:border-orange-500/30",
+    iconColor: "text-orange-600 dark:text-orange-300",
     Icon: Flame,
   },
 };
@@ -86,6 +94,7 @@ const AISLE_ORDER: IngredientCategory[] = [
 
 interface GroceryChecklistProps {
   plan: PlanResponse;
+  storeName?: string;
   checkedItems: Record<string, boolean>;
   priceOverrides: Record<string, number>;
   onToggleChecked: (tripIndex: number, ingredientId: string) => void;
@@ -94,6 +103,7 @@ interface GroceryChecklistProps {
 
 export function GroceryChecklist({
   plan,
+  storeName,
   checkedItems,
   priceOverrides,
   onToggleChecked,
@@ -105,6 +115,11 @@ export function GroceryChecklist({
   const [editingItem, setEditingItem] = useState<TripGroceryItemDto | null>(null);
   const [editPackPrices, setEditPackPrices] = useState<Record<string, string>>({});
   const [copiedTrip, setCopiedTrip] = useState(false);
+  const [collapsedAisles, setCollapsedAisles] = useState<Record<string, boolean>>({});
+
+  const toggleAisleCollapse = (category: string) => {
+    setCollapsedAisles((prev) => ({ ...prev, [category]: !prev[category] }));
+  };
 
   const activeTrip =
     plan.trips.find((t) => t.trip_index === selectedTripIdx) ?? plan.trips[0];
@@ -216,7 +231,7 @@ export function GroceryChecklist({
         </div>
       )}
 
-      {/* Trip Hero Summary + WhatsApp Bar */}
+      {/* Trip Hero Summary + Basket Progress + WhatsApp Bar */}
       <div className="rounded-3xl border border-border bg-card p-4 shadow-xs">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -241,6 +256,38 @@ export function GroceryChecklist({
             </p>
           </div>
         </div>
+
+        {/* Trip Packing Progress Bar */}
+        {activeTrip.items.length > 0 && (
+          <div className="mt-3 space-y-2">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+              <motion.div
+                className="h-full rounded-full bg-primary"
+                initial={{ width: 0 }}
+                animate={{
+                  width: `${Math.round((checkedCount / activeTrip.items.length) * 100)}%`,
+                }}
+                transition={SPRING_SNAPPY}
+              />
+            </div>
+            <AnimatePresence>
+              {checkedCount === activeTrip.items.length && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={SPRING_SNAPPY}
+                  className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-accent/60 px-3 py-2 text-xs font-semibold text-accent-foreground dark:border-emerald-500/30"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-primary" />
+                  {storeName
+                    ? `Basket complete! Ready to check out at ${storeName}.`
+                    : "Basket complete! Ready to check out."}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
 
         <div className="mt-3.5 flex gap-2">
           <Button
@@ -288,9 +335,18 @@ export function GroceryChecklist({
       <div className="space-y-5">
         {groupedByAisle.map((aisle) => {
           const AisleIcon = aisle.meta.Icon;
+          const isCollapsed = Boolean(collapsedAisles[aisle.category]);
+          const checkedInAisle = aisle.items.filter(
+            (i) => checkedItems[`${activeTrip.trip_index}:${i.ingredient_id}`],
+          ).length;
+
           return (
             <section key={aisle.category} className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
+              <button
+                type="button"
+                onClick={() => toggleAisleCollapse(aisle.category)}
+                className="flex w-full items-center justify-between px-1 text-left cursor-pointer"
+              >
                 <span
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold",
@@ -300,148 +356,164 @@ export function GroceryChecklist({
                   <AisleIcon className={cn("h-3.5 w-3.5", aisle.meta.iconColor)} />
                   {aisle.meta.label}
                 </span>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {aisle.items.length} item{aisle.items.length > 1 ? "s" : ""}
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  {checkedInAisle > 0
+                    ? `${checkedInAisle}/${aisle.items.length} done`
+                    : `${aisle.items.length} item${aisle.items.length > 1 ? "s" : ""}`}
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 transition-transform duration-200",
+                      isCollapsed && "-rotate-90",
+                    )}
+                  />
                 </span>
-              </div>
+              </button>
 
-              <div className="space-y-2">
-                <AnimatePresence initial={false}>
-                  {aisle.items.map((item) => {
-                    const checkKey = `${activeTrip.trip_index}:${item.ingredient_id}`;
-                    const isChecked = Boolean(checkedItems[checkKey]);
-                    const itemTotal = computeLiveItemTotal(item, priceOverrides);
-                    const hasOverride = item.packs.some(
-                      (pk) => priceOverrides[pk.store_pack_id] !== undefined,
-                    );
+              <AnimatePresence initial={false}>
+                {!isCollapsed && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-2 overflow-hidden"
+                  >
+                    {aisle.items.map((item) => {
+                      const checkKey = `${activeTrip.trip_index}:${item.ingredient_id}`;
+                      const isChecked = Boolean(checkedItems[checkKey]);
+                      const itemTotal = computeLiveItemTotal(item, priceOverrides);
+                      const hasOverride = item.packs.some(
+                        (pk) => priceOverrides[pk.store_pack_id] !== undefined,
+                      );
 
-                    return (
-                      <motion.div
-                        key={item.ingredient_id}
-                        layout
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: isChecked ? 0.62 : 1, y: 0 }}
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                        className={cn(
-                          "rounded-2xl border p-3.5 transition-colors",
-                          isChecked
-                            ? "border-border/60 bg-secondary/50"
-                            : "border-border bg-card shadow-xs",
-                        )}
-                      >
-                        <div className="flex items-start gap-3">
-                          <Checkbox
-                            id={`chk-${checkKey}`}
-                            checked={isChecked}
-                            onCheckedChange={() => {
-                              trackEvent("item_checked", { checked: !isChecked });
-                              onToggleChecked(activeTrip.trip_index, item.ingredient_id);
-                            }}
-                            className="mt-1"
-                          />
+                      return (
+                        <motion.div
+                          key={item.ingredient_id}
+                          layout
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: isChecked ? 0.62 : 1, y: 0 }}
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          className={cn(
+                            "rounded-2xl border p-3.5 transition-colors",
+                            isChecked
+                              ? "border-border/60 bg-secondary/50"
+                              : "border-border bg-card shadow-xs",
+                          )}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              id={`chk-${checkKey}`}
+                              checked={isChecked}
+                              onCheckedChange={() => {
+                                trackEvent("item_checked", { checked: !isChecked });
+                                onToggleChecked(activeTrip.trip_index, item.ingredient_id);
+                              }}
+                              className="mt-1"
+                            />
 
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <label
-                                htmlFor={`chk-${checkKey}`}
-                                className={cn(
-                                  "cursor-pointer text-sm font-bold leading-snug text-foreground",
-                                  isChecked && "text-muted-foreground line-through",
-                                )}
-                              >
-                                {item.canonical_name}
-                              </label>
-
-                              <div className="flex shrink-0 items-center gap-1.5">
-                                {item.carried_over_from_trip_1 ? (
-                                  <Badge variant="accent">Trip 1 Bulk</Badge>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => openPriceEditor(item)}
-                                    className={cn(
-                                      "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition-colors hover:bg-secondary",
-                                      hasOverride
-                                        ? "border-primary bg-accent text-accent-foreground"
-                                        : "border-border bg-secondary/60 text-foreground",
-                                    )}
-                                  >
-                                    {formatMinorUnits(itemTotal, currency)}
-                                    <Pencil className="h-2.5 w-2.5 text-muted-foreground" />
-                                  </button>
-                                )}
-
-                                <a
-                                  href={item.store_search_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() =>
-                                    trackEvent("store_link_clicked", {
-                                      ingredient: item.canonical_name,
-                                    })
-                                  }
-                                  aria-label={`Search ${item.canonical_name} in store`}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <label
+                                  htmlFor={`chk-${checkKey}`}
+                                  className={cn(
+                                    "cursor-pointer text-sm font-bold leading-snug text-foreground",
+                                    isChecked && "text-muted-foreground line-through",
+                                  )}
                                 >
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              </div>
-                            </div>
+                                  {item.canonical_name}
+                                </label>
 
-                            {item.carried_over_from_trip_1 ? (
-                              <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                                <PackageCheck className="h-3.5 w-3.5" />
-                                Use{" "}
-                                {formatQuantity(
-                                  item.required_quantity_base,
-                                  item.base_unit,
-                                  plan.display_unit_system,
-                                )}{" "}
-                                from Day 1 bulk pack
-                              </p>
-                            ) : (
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                <span className="rounded-lg bg-secondary px-2 py-0.5 font-semibold text-foreground">
-                                  {item.packs
-                                    .map((p) => `${p.count}× ${p.pack_label}`)
-                                    .join(" + ")}
-                                </span>
-                                <span className="text-muted-foreground">
-                                  Uses{" "}
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  {item.carried_over_from_trip_1 ? (
+                                    <Badge variant="accent">Trip 1 Bulk</Badge>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => openPriceEditor(item)}
+                                      className={cn(
+                                        "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition-colors hover:bg-secondary",
+                                        hasOverride
+                                          ? "border-primary bg-accent text-accent-foreground"
+                                          : "border-border bg-secondary/60 text-foreground",
+                                      )}
+                                    >
+                                      {formatMinorUnits(itemTotal, currency)}
+                                      <Pencil className="h-2.5 w-2.5 text-muted-foreground" />
+                                    </button>
+                                  )}
+
+                                  <a
+                                    href={item.store_search_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() =>
+                                      trackEvent("store_link_clicked", {
+                                        ingredient: item.canonical_name,
+                                      })
+                                    }
+                                    aria-label={`Search ${item.canonical_name} in store`}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                                  >
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                </div>
+                              </div>
+
+                              {item.carried_over_from_trip_1 ? (
+                                <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                  <PackageCheck className="h-3.5 w-3.5" />
+                                  Use{" "}
                                   {formatQuantity(
                                     item.required_quantity_base,
                                     item.base_unit,
                                     plan.display_unit_system,
-                                  )}
-                                  {item.leftover_quantity_base > 0 &&
-                                    ` · ${formatQuantity(
-                                      item.leftover_quantity_base,
+                                  )}{" "}
+                                  from Day 1 bulk pack
+                                </p>
+                              ) : (
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span className="rounded-lg bg-secondary px-2 py-0.5 font-semibold text-foreground">
+                                    {item.packs
+                                      .map((p) => `${p.count}× ${p.pack_label}`)
+                                      .join(" + ")}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    Uses{" "}
+                                    {formatQuantity(
+                                      item.required_quantity_base,
                                       item.base_unit,
                                       plan.display_unit_system,
-                                    )} rolls over`}
-                                </span>
-                              </div>
-                            )}
+                                    )}
+                                    {item.leftover_quantity_base > 0 &&
+                                      ` · ${formatQuantity(
+                                        item.leftover_quantity_base,
+                                        item.base_unit,
+                                        plan.display_unit_system,
+                                      )} rolls over`}
+                                  </span>
+                                </div>
+                              )}
 
-                            {item.is_in_season && (
-                              <Badge variant="accent" className="rounded-lg font-medium">
-                                <Leaf className="h-3 w-3" /> In Season
-                              </Badge>
-                            )}
+                              {item.is_in_season && (
+                                <Badge variant="accent" className="rounded-lg font-medium">
+                                  <Leaf className="h-3 w-3" /> In Season
+                                </Badge>
+                              )}
 
-                            {item.storage_tip && (
-                              <Badge variant="warning" className="rounded-lg font-medium">
-                                <Snowflake className="h-3 w-3" />
-                                {item.storage_tip.message}
-                              </Badge>
-                            )}
+                              {item.storage_tip && (
+                                <Badge variant="warning" className="rounded-lg font-medium">
+                                  <Snowflake className="h-3 w-3" />
+                                  {item.storage_tip.message}
+                                </Badge>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
+                        </motion.div>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </section>
           );
         })}

@@ -8,12 +8,20 @@ test.describe("BucketUp Mobile-First Planner E2E", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/");
 
-    // Step 1: Budget & Scale
+    // Dark theme toggle check in Wizard header
+    await page.getByTestId("theme-toggle").click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+
+    // Step 1: Budget & Scale + Back/Forward step choreography check
     await expect(page.getByText("Step 1 of 5")).toBeVisible();
     await page.getByRole("button", { name: "7d" }).click();
     await page.getByRole("button", { name: /Next: Region & Store/i }).click();
 
-    // Step 2: Region & Store
+    // Step 2: Region & Store -> verify Back returns to Step 1 cleanly
+    await expect(page.getByText("Step 2 of 5")).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByText("Step 1 of 5")).toBeVisible();
+    await page.getByRole("button", { name: /Next: Region & Store/i }).click();
     await expect(page.getByText("Step 2 of 5")).toBeVisible();
     await page.getByRole("button", { name: /Uttar Pradesh/i }).click();
     await page.getByRole("button", { name: /Next: Diet/i }).click();
@@ -58,8 +66,13 @@ test.describe("BucketUp Mobile-First Planner E2E", () => {
     await page.getByRole("button", { name: /Shuffle/i }).click();
     await expect(page.getByRole("tab", { name: /Grocery List/i })).toBeVisible();
 
-    // Reload persistence (My Kitchen + activePlan persisted in IndexedDB)
+    // Reload persistence (My Kitchen + activePlan + dark theme persisted)
     await page.reload();
     await expect(page.getByRole("tab", { name: /Grocery List/i })).toBeVisible();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+
+    // Toggle back to light mode from StickyBudgetBar header
+    await page.getByTestId("theme-toggle").click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 });

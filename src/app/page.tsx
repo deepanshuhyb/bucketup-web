@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { CalendarSync, ListChecks, Sparkles, Utensils } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { GroceryChecklist } from "@/components/planner/GroceryChecklist";
 import { MealPlanView } from "@/components/planner/MealPlanView";
 import { SetupWizard } from "@/components/planner/SetupWizard";
 import { StickyBudgetBar } from "@/components/planner/StickyBudgetBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SPRING_SNAPPY } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import {
   useGeneratePlan,
   useRefreshWeek,
@@ -50,6 +52,7 @@ export default function HomePage() {
   } = usePlannerStore();
 
   const [showWizard, setShowWizard] = useState(false);
+  const [activeTab, setActiveTab] = useState<"grocery" | "meals">("grocery");
   const [excludedBySlot, setExcludedBySlot] = useState<Record<string, string[]>>({});
 
   const regions = regionsQuery.data?.regions ?? [];
@@ -229,11 +232,15 @@ export default function HomePage() {
     <div className="min-h-dvh bg-background text-foreground">
       {/* Top Brand Header when in Wizard */}
       {isWizardVisible && (
-        <header className="mx-auto flex max-w-lg items-center justify-between px-4 pb-2 pt-5">
+        <header className="mx-auto flex max-w-lg items-center justify-between gap-2 px-4 pb-2 pt-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+            <motion.div
+              whileHover={{ rotate: -6, scale: 1.04 }}
+              transition={SPRING_SNAPPY}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs"
+            >
               <Utensils className="h-4 w-4" />
-            </div>
+            </motion.div>
             <div>
               <span className="font-display text-xl font-bold tracking-tight text-foreground">
                 BucketUp
@@ -243,15 +250,18 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          {activePlan && (
-            <button
-              type="button"
-              onClick={() => setShowWizard(false)}
-              className="text-xs font-semibold text-primary underline-offset-4 hover:underline cursor-pointer"
-            >
-              Back to Plan
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {activePlan && (
+              <button
+                type="button"
+                onClick={() => setShowWizard(false)}
+                className="text-xs font-semibold text-primary underline-offset-4 hover:underline cursor-pointer"
+              >
+                Back to Plan
+              </button>
+            )}
+            <ThemeToggle />
+          </div>
         </header>
       )}
 
@@ -291,14 +301,18 @@ export default function HomePage() {
             className="mx-auto max-w-2xl space-y-4 px-4 pb-16 pt-4"
           >
             {swapMutation.error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
                 {swapMutation.error.message}
               </div>
             )}
 
             {/* V2 Rolling Weekly Menu Banner for 15-30 day plans */}
             {activePlan.rolling_summary?.is_rolling_plan && (
-              <div className="rounded-2xl border border-emerald-200 bg-accent/50 p-3.5 shadow-xs">
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-2xl border border-emerald-200 bg-accent/50 p-3.5 shadow-xs dark:border-emerald-500/30"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <Badge variant="accent">
@@ -333,42 +347,91 @@ export default function HomePage() {
                     </Button>
                   )}
                 </div>
-              </div>
+              </motion.div>
             )}
 
-            <Tabs defaultValue="grocery" className="w-full">
-              <TabsList>
-                <TabsTrigger value="grocery" className="gap-1.5">
-                  <ListChecks className="h-4 w-4" />
-                  Grocery List ({activePlan.trips.length} Trip
-                  {activePlan.trips.length > 1 ? "s" : ""})
-                </TabsTrigger>
-                <TabsTrigger value="meals" className="gap-1.5">
-                  <Utensils className="h-4 w-4" />
-                  Meal Plan ({activePlan.days.length} Days)
-                </TabsTrigger>
-              </TabsList>
+            {/* Quick-Commerce Segmented Pill Bar */}
+            <div role="tablist" aria-label="Plan sections" className="grid grid-cols-2 rounded-2xl border border-border bg-secondary/80 p-1">
+              {[
+                {
+                  id: "grocery" as const,
+                  label: `Grocery List (${activePlan.trips.length} Trip${activePlan.trips.length > 1 ? "s" : ""})`,
+                  Icon: ListChecks,
+                },
+                {
+                  id: "meals" as const,
+                  label: `Meal Plan (${activePlan.days.length} Days)`,
+                  Icon: Utensils,
+                },
+              ].map((tab) => {
+                const selected = activeTab === tab.id;
+                const TabIcon = tab.Icon;
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      "relative inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer",
+                      selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId="main-workspace-tab-pill"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-xl bg-card shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <TabIcon className="h-4 w-4" />
+                      {tab.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-              <TabsContent value="grocery">
-                <GroceryChecklist
-                  plan={activePlan}
-                  checkedItems={checkedItems}
-                  priceOverrides={priceOverrides}
-                  onToggleChecked={toggleCheckedItem}
-                  onSetPriceOverride={setPriceOverride}
-                />
-              </TabsContent>
-
-              <TabsContent value="meals">
-                <MealPlanView
-                  plan={activePlan}
-                  lockedMealKeys={lockedMealKeys}
-                  isSwapping={swapMutation.isPending}
-                  onToggleLock={toggleLockedMeal}
-                  onSwapMeal={(d, s, k, r) => void handleSwap(d, s, k, r)}
-                />
-              </TabsContent>
-            </Tabs>
+            <AnimatePresence mode="wait" initial={false}>
+              {activeTab === "grocery" ? (
+                <motion.div
+                  key="tab-grocery"
+                  role="tabpanel"
+                  initial={{ opacity: 0, x: -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <GroceryChecklist
+                    plan={activePlan}
+                    storeName={selectedStore?.name}
+                    checkedItems={checkedItems}
+                    priceOverrides={priceOverrides}
+                    onToggleChecked={toggleCheckedItem}
+                    onSetPriceOverride={setPriceOverride}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="tab-meals"
+                  role="tabpanel"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 12 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <MealPlanView
+                    plan={activePlan}
+                    lockedMealKeys={lockedMealKeys}
+                    isSwapping={swapMutation.isPending}
+                    onToggleLock={toggleLockedMeal}
+                    onSwapMeal={(d, s, k, r) => void handleSwap(d, s, k, r)}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.main>
         </>
       )}
